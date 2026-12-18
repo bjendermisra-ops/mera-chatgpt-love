@@ -1,8 +1,22 @@
-# FlowSave 1.4
+# FlowSave One 1.5
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
 
-## Storage and output review
+## Single Sketchware project
+
+Import FlowSave-One-1.5.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+
+Tap Test 2 sources, Review download, Best available and Download. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select Classic MP3 for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
+
+To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-One-1.5.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+
+The 1.5 archive was unpacked, compiled in a minimal launcher harness (29 Java 7 class files), passed through D8 and AAPT2, and test-signed. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
+
+## Previous 1.4 companion edition
+
+The Gradle application and tools/sketch.py below describe the older two-package setup. Use tools/standalone/build.py for the single SWB.
+
+### Storage and output review
 
 The engine can run by itself. The 1.4 test build uses a new test signing key and package com.my.newproject59.engine14. It can coexist with 1.3. Install the matching engine when using the Sketchware front end.
 

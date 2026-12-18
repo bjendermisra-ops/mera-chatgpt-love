@@ -1,0 +1,30 @@
+"""Check the Java and manifest in the final SWB using a minimal launcher shell."""
+import sys,zipfile,json,subprocess
+from pathlib import Path
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import unpad
+swb,target,ecj,android=sys.argv[1:]
+out=Path(target);out.mkdir(parents=True,exist_ok=True)
+key=b'sketchwaresecure'
+with zipfile.ZipFile(swb) as z:
+    assert not z.testzip()
+    logic=unpad(AES.new(key,AES.MODE_CBC,key).decrypt(z.read('data/logic')),16).decode()
+    code=json.loads(logic.splitlines()[1])['parameters'][0]
+    for n in z.namelist():
+        if n.startswith('data/files/'):
+            target=out/n
+            assert out.resolve() in target.resolve().parents
+            z.extract(n,out)
+    attrs=json.loads(z.read('data/Injection/androidmanifest/attributes.json'))
+    app=z.read('data/Injection/androidmanifest/app_components.txt').decode()
+perms=''.join('<uses-permission '+a['value']+'/>' for a in attrs if a['name']=='_application_permissions')
+flags=' '.join(a['value'] for a in attrs if a['name']=='_application_attrs')
+(out/'AndroidManifest.xml').write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.my.newproject59">'+perms+'<application '+flags+'><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>'+app+'</application></manifest>')
+java=out/'data/files/java'
+(java/'MainActivity.java').write_text('package com.my.newproject59; public class MainActivity extends android.app.Activity { protected void onCreate(android.os.Bundle b){super.onCreate(b);'+code+'}}')
+files=list(java.glob('*.java'))
+assert len(files)==5
+subprocess.run(['java','-jar',ecj,'-1.7','-proc:none','-warn:none','-cp',android,'-d',str(out/'classes')]+list(map(str,files)),check=True)
+classes=list((out/'classes').rglob('*.class'))
+assert classes and all(f.read_bytes()[6:8]==bytes([0,51]) for f in classes)
+print('Java 7:',len(classes),'class files')
