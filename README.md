@@ -1,12 +1,20 @@
-# FlowSave 1.3
+# FlowSave 1.4
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
 
+## Storage and output review
+
+The engine can run by itself. The 1.4 test build uses a new test signing key and package com.my.newproject59.engine14. It can coexist with 1.3. Install the matching engine when using the Sketchware front end.
+
+Review download opens a format picker. MP4 mode prefers compatible streams and requests FFmpeg conversion when required. Classic MP3 and M4A are audio modes. When a single direct media URL responds to HTTPS HEAD with a media type and length, the review displays the original size. Converted size is unknown in advance. Requests with missing metadata remain downloadable.
+
+Android 10 or newer can publish app-owned downloads through MediaStore. No manage-all-files permission is requested. For a custom destination tap Save to in the engine, choose a writable subfolder in the system picker and grant access. The engine remembers the folder until changed. If access is revoked, reselect the folder or reset to Downloads. Android may not permit granting a storage root. The Sketchware front end can route direct files to this feature through Save to > Use Engine. Confirm the actual destination in the engine before starting. Open Downloads shows the system Downloads view. For custom folders, browse to the chosen folder in Files.
+
 ## Try it
 
-Use the ARM64 FlowSave Engine test APK on Android 10 or newer. Select Flower, choose Best available, tap Download, then check Files → Downloads → FlowSave. Repeat with MP3. For other sources, paste an HTTPS link or share plain text to FlowSave, then explicitly choose Download. Only use trusted links. The app contacts the source from your device. Do not put private credentials in links.
+Use the ARM64 FlowSave Engine test APK on Android 10 or newer. Select Flower, choose Best available, tap Review download, then Download, then check Files → Downloads → FlowSave. Repeat with MP3. For other sources, paste an HTTPS link or share plain text to FlowSave, then explicitly choose Download. Only use trusted links. The app contacts the source from your device. Do not put private credentials in links.
 
-Paste up to 10 distinct HTTPS links in one batch. The two-source test button fills the input without starting any network requests. Select Best available and tap Download. Exact duplicates are removed in insertion order. A failed link does not block the next one. The session report lists the host and outcome for each item. Cancellation of an active process is best effort. Remaining items are skipped. The queue and results are held in memory and do not survive process death.
+Paste up to 10 distinct HTTPS links in one batch. The two-source test button fills the input without starting any network requests. Select Best available and tap Review download, then Download. Exact duplicates are removed in insertion order. A failed link does not block the next one. The session report lists the host and outcome for each item. Cancellation of an active process is best effort. Remaining items are skipped. The queue and results are held in memory and do not survive process death.
 
 One transfer runs at a time. The foreground service stages a file in private cache and publishes it through MediaStore. Allow free space for both temporary and final files and any merged tracks. Quality choices are upper bounds when the source provides height. Best output may be WebM or another container. Playback depends on device codecs. Restricted pages, login, rights restrictions and source changes can prevent downloads. No login, DRM handling, persistent queue, manual pause/resume, search, or built-in player.
 
@@ -16,9 +24,9 @@ Use JDK 17, Gradle 8.9, Android SDK platform 35 and Android build tools. From th
 
 ## Sketchware Pro Java 7
 
-Import FlowSave-Java7-1.3.swb as a new project. Its original package is com.my.newproject59. The generated listener code uses Java 7 anonymous classes and ASCII source with Unicode escapes. No Java 8 setting or additional Sketchware libraries are needed for this code.
+Import FlowSave-Java7-1.4.swb as a new project. Its original package is com.my.newproject59. The generated listener code uses Java 7 anonymous classes and ASCII source with Unicode escapes. No Java 8 setting or additional Sketchware libraries are needed for this code.
 
-For a standalone direct-file check, choose Test 2 sources, leave Best available selected and tap Download. Android DownloadManager receives both file requests. Check Downloads for final status. For web pages, mixed batches, resolution selection or audio conversion, install FlowSave Engine (com.my.newproject59.engine) on the same device. The SWB opens that app with the selected URLs and format. Confirm Download there. Each batch contains up to ten distinct HTTPS URLs. The engine can also run independently.
+For a standalone direct-file check, choose Test 2 sources, leave Best available selected and tap Review download, then Download. Android DownloadManager receives both file requests. Check Downloads for final status. For web pages, mixed batches, resolution selection or audio conversion, install FlowSave Engine (com.my.newproject59.engine14) on the same device. The SWB opens that app with the selected URLs and format. Confirm Download there. Each batch contains up to ten distinct HTTPS URLs. The engine can also run independently.
 
 The companion uses a separate package to allow independent Sketchware signing. If a previous test APK uses com.my.newproject59 with a different signing key, Android may reject installing the Sketchware build over it. Preserve any app data before changing installations.
 
@@ -27,10 +35,10 @@ The companion uses a separate package to allow independent Sketchware signing. I
 Run `python -m pip install pycryptodome` and `python tools/sketch.py "/path/to/original.swb"` from the project root with the original blank NewProject59 backup. To check the emitted Java code, use Eclipse ECJ 3.33.0 and SDK 35:
 
 ```sh
-python tools/check_swb.py FlowSave-Java7-1.3.swb /path/to/ecj-3.33.0.jar /path/to/android.jar
+python tools/check_swb.py FlowSave-Java7-1.4.swb /path/to/ecj-3.33.0.jar /path/to/android.jar
 ```
 
-The test decrypts the saved block, places it in a minimal Activity and checks the Java 7 bytecode version. The 1.2 backup reproduced six lambda errors. Version 1.3 compiled with ten class files. Actual Sketchware import, installation and the two-app handoff still need on-device testing.
+The test decrypts the saved block, places it in a minimal Activity and checks the Java 7 bytecode version. The 1.2 backup reproduced six lambda errors. Version 1.4 compiled with 17 class files. Actual Sketchware import, installation and the two-app handoff still need on-device testing.
 
 ## Test scope
 

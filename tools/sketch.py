@@ -12,13 +12,34 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     files={name:z.read(name) for name in z.namelist()}
 project=json.loads(crypt(files['project'],True))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not crypt(files['data/logic'],True).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveJava7',sc_ver_name='1.3',sc_ver_code='4')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveJava7',sc_ver_name='1.4',sc_ver_code='5')
 files['project']=crypt(json.dumps(project))
 source=Path('src/main/java/com/my/newproject59/MainActivity.java').read_text()
 snippet=source[source.index('static class Home'):source.index('        void begin')].replace('static class Home','class Home')
-for section in ('STATUS',):
+for section in ('STATUS','FOLDER'):
     snippet=re.sub('// '+section+'.*?// END '+section,'',snippet,flags=re.S)
 snippet=snippet.replace('Up to 10 links  ·  One format per batch','Up to 10 links  /  Direct or engine')
+snippet=snippet.replace('TextView folder;', 'TextView folder; boolean viaEngine=false;')
+snippet=snippet.replace('String uri=a.getSharedPreferences("save",0).getString("tree","");','if(viaEngine)return "Choose in FlowSave Engine"; String uri="";')
+snippet=snippet.replace('// END FORMAT', """folder=action("Save to   /   "+location(),0xff23354b);
+            folder.setOnClickListener(new android.view.View.OnClickListener(){
+                public void onClick(android.view.View v){
+                    new android.app.AlertDialog.Builder(a)
+                        .setTitle("Choose download location")
+                        .setMessage("Direct files can save to Downloads without extra permissions. To select a different folder, use Save to in FlowSave Engine 1.4 after sending your links.")
+                        .setPositiveButton("Use Engine",new android.content.DialogInterface.OnClickListener(){
+                            public void onClick(android.content.DialogInterface d,int n){
+                                viaEngine=true;folder.setText("Save to   /   "+location());
+                            }
+                        })
+                        .setNeutralButton("Downloads",new android.content.DialogInterface.OnClickListener(){
+                            public void onClick(android.content.DialogInterface d,int n){
+                                viaEngine=false;folder.setText("Save to   /   "+location());
+                            }
+                        })
+                        .setNegativeButton("Cancel",null).show();
+                }
+            });""")
 helper=Path('src/main/java/com/my/newproject59/Links.java').read_text()
 helper=helper[helper.index('static final Pattern'):helper.index('static String failure')].replace('static ','')
 for word,package in [('URI','java.net'),('Pattern','java.util.regex'),('Matcher','java.util.regex'),('ArrayList','java.util'),('LinkedHashSet','java.util')]:
@@ -41,18 +62,19 @@ snippet+=helper+r'''
             lastTap=now;
             java.util.ArrayList<String> links=parse(batch);
             boolean engine=mode!=0;
+            if(mode==6){engine=false;for(String link:links)if(!extension(link).equals("mp4"))engine=true;}
             for(String link:links)if(extension(link).length()==0)engine=true;
-            if(engine){
+            if(engine||viaEngine){
                 android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND);
-                send.setClassName("com.my.newproject59.engine","com.my.newproject59.MainActivity");
+                send.setClassName("com.my.newproject59.engine14","com.my.newproject59.MainActivity");
                 send.setType("text/plain");
                 send.putExtra(android.content.Intent.EXTRA_TEXT,batch);
                 send.putExtra("flow_format",mode);
                 try{
                     a.startActivity(send);
-                    info.setText("Confirm Download in FlowSave Engine.");
+                    info.setText("Review and confirm in FlowSave Engine.");
                 }catch(android.content.ActivityNotFoundException e){
-                    info.setText("Install FlowSave Engine for page links and conversion. Direct files work with Best available.");
+                    info.setText("Install FlowSave Engine 1.4 for page links and conversion. Direct files work with Best available.");
                 }
                 return;
             }
@@ -85,8 +107,8 @@ web=json.loads(view.splitlines()[1])
 web.update(id='webview1',type=7,parent='root',parentType=0,index=0)
 web['layout'].update(width=1,height=1,gravity=0,layoutGravity=0)
 files['data/view']=crypt('@main.xml\n'+json.dumps(web)+'\n\n'+view)
-with zipfile.ZipFile('FlowSave-Java7-1.3.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Java7-1.4.swb','w',zipfile.ZIP_DEFLATED) as z:
     for k,v in files.items():z.writestr(k,v)
-with zipfile.ZipFile('FlowSave-Java7-1.3.swb') as z:
+with zipfile.ZipFile('FlowSave-Java7-1.4.swb') as z:
     assert json.loads(crypt(z.read('data/logic'),True).splitlines()[1])['parameters']==[snippet]
     assert z.testzip() is None
