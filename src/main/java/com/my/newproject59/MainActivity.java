@@ -37,9 +37,8 @@ public class MainActivity extends Activity {
             return t;
         }
         void fill(String raw){
-            java.util.regex.Matcher m=java.util.regex.Pattern.compile("https://[^\\s<>]+").matcher(raw);
-            if(m.find())input.setText(m.group());
-            else info.setText("Copy an HTTPS media link first.");
+            try {input.setText(android.text.TextUtils.join("\n",Links.parse(raw)));}
+            catch(IllegalArgumentException e){info.setText(e.getMessage());}
         }
         void show(){
             ScrollView scroll=new ScrollView(a);scroll.setBackgroundColor(ink);
@@ -50,12 +49,12 @@ public class MainActivity extends Activity {
             scroll.addView(stack);a.setContentView(scroll);
             label("↓   F L O W S A V E",14,mint,4);
             label("Save for later",34,white,27).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            label("Video & audio  /  On this device",15,muted,5);
+            label("Up to 10 links  ·  One format per batch",15,muted,5);
             input=new EditText(a);input.setHint("Paste an https:// link");input.setHintTextColor(muted);
-            input.setTextColor(white);input.setTextSize(16);input.setSingleLine(true);
-            input.setInputType(17);input.setBackground(box(0xff1b2a3c));input.setPadding(dp(16),dp(18),dp(16),dp(18));
+            input.setTextColor(white);input.setTextSize(16);input.setMinLines(2);input.setMaxLines(5);
+            input.setInputType(0x20011);input.setBackground(box(0xff1b2a3c));input.setPadding(dp(16),dp(18),dp(16),dp(18));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(26);stack.addView(input,p);
-            action("Paste link",0xff23354b).setOnClickListener(v->{
+            action("Paste links",0xff23354b).setOnClickListener(v->{
                 android.content.ClipData c=((android.content.ClipboardManager)a.getSystemService("clipboard")).getPrimaryClip();
                 if(c!=null&&c.getItemCount()>0)fill(String.valueOf(c.getItemAt(0).getText()));
                 else info.setText("Clipboard is empty.");
@@ -69,10 +68,9 @@ public class MainActivity extends Activity {
             action("Download   ↓",mint).setOnClickListener(v->{
                 String link=input.getText().toString().trim();
                 try{
-                    java.net.URI u=new java.net.URI(link);
-                    if(!"https".equals(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)throw new Exception();
-                    begin(link);
-                }catch(Exception e){info.setText("Check the HTTPS link and try again.");}
+                    begin(android.text.TextUtils.join("\n",Links.parse(link)));
+                }catch(IllegalArgumentException e){info.setText(e.getMessage());}
+                catch(Exception e){info.setText("Open the app and try again.");}
             });
             info=label("Ready",15,mint,20);info.setAccessibilityLiveRegion(1);
             action("Open Downloads",0xff1c293b).setOnClickListener(v->{
@@ -81,13 +79,20 @@ public class MainActivity extends Activity {
             });
             label("TRY A SAMPLE",12,muted,26);
             action("Flower  ·  CC0 video",0xff1c293b).setOnClickListener(v->input.setText("https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"));
+            action("Test 2 sources  ·  MP4 + OGG",0xff1c293b).setOnClickListener(v->input.setText("https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4\nhttps://upload.wikimedia.org/wikipedia/commons/c/c8/Example.ogg"));
             label("Use only media you have permission to save. Private and protected links are unsupported.",13,muted,18);
             if(Intent.ACTION_SEND.equals(a.getIntent().getAction()))fill(String.valueOf(a.getIntent().getStringExtra(Intent.EXTRA_TEXT)));
             // STATUS
+            TextView stop=action("Cancel remaining downloads",0xff372834);
+            stop.setOnClickListener(v->Transfer.cancel());
+            TextView report=label("",14,white,14);
+            report.setTextIsSelectable(true);
             Runnable watch=new Runnable(){
                 String last="";
                 public void run(){
                     if(a.isDestroyed()||a.isFinishing())return;
+                    stop.setVisibility(Transfer.busy?View.VISIBLE:View.GONE);
+                    if(!report.getText().toString().equals(Transfer.report))report.setText(Transfer.report);
                     String msg=Transfer.message;
                     if(!msg.equals(last)){last=msg;info.setText(msg);}
                     info.postDelayed(this,900);

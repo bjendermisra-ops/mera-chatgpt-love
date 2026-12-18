@@ -6,3 +6,4 @@ local.properties
 .gradle/
 build/
 .env
+src/main/res/raw/ytdlp

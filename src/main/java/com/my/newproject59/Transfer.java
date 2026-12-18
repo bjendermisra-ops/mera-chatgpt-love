@@ -15,6 +15,19 @@ public class Transfer extends Service {
     static volatile String message="Ready";
     private NotificationManager manager;
     private long last;
+    static volatile String report="";
+    static volatile boolean cancelled;
+    static volatile String active;
+    static void cancel(){
+        cancelled=true;
+        final String id=active;
+        if(id!=null)new Thread(()->{
+            try{YoutubeDL.getInstance().destroyProcessById(id);}catch(Exception ignored){}
+        }).start();
+    }
+    @Override public void onTimeout(int startId,int type){
+        cancel();stopForeground(true);stopSelf();
+    }
     public IBinder onBind(Intent i){return null;}
     Notification note(String text,boolean running){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
@@ -29,50 +42,75 @@ public class Transfer extends Service {
         manager.createNotificationChannel(new NotificationChannel("files","Transfers",NotificationManager.IMPORTANCE_LOW));
         message="Preparing download…";
         startForeground(12,note(message,true));
+        cancelled=false;report="";
         new Thread(()->{
-            String result;
+            int saved=0;
+            String summary;
             File folder=new File(getCacheDir(),"transfer");
             try{
-                clear(folder);
-                if(!folder.mkdir())throw new IOException();
-                YoutubeDL dl=YoutubeDL.getInstance();
-                dl.init(getApplicationContext());
-                FFmpeg.getInstance().init(getApplicationContext());
+                java.util.ArrayList<String> urls=Links.parse(intent.getStringExtra("url"));
                 int mode=intent.getIntExtra("mode",0);
-                YoutubeDLRequest req=new YoutubeDLRequest(intent.getStringExtra("url"));
-                req.addOption("--no-playlist").addOption("--playlist-items","1")
-                    .addOption("--socket-timeout","20").addOption("--retries","2")
-                    .addOption("--no-update").addOption("--restrict-filenames")
-                    .addOption("-o",new File(folder,"%(title).80s-%(id).36s.%(ext)s").getPath());
-                if(mode>=4) req.addOption("-f","ba/b").addOption("-x").addOption("--audio-format",mode==4?"mp3":"m4a");
-                else {
-                    String cap=mode==0?"":"[height<=?"+new int[]{0,1080,720,480}[mode]+"]";
-                    req.addOption("-f","bv*"+cap+"+ba/b"+cap);
+                YoutubeDL dl=YoutubeDL.getInstance();
+                // The library caches its bundled script across APK upgrades.
+                File cached=new File(getNoBackupFilesDir(),"youtubedl-android/yt-dlp/yt-dlp");
+                if(!getSharedPreferences("engine",0).getBoolean("v3",false)){
+                    if(cached.exists()&&!cached.delete())throw new IOException();
                 }
-                message="Checking source…";
-                dl.execute(req,"file",false,(progress,eta,line)->{
-                    if(progress>=0&&SystemClock.elapsedRealtime()-last>1000){
-                        last=SystemClock.elapsedRealtime();
-                        message="Downloading  "+Math.round(progress)+"%";
-                        manager.notify(12,note(message,true));
-                    }
-                    return kotlin.Unit.INSTANCE;
-                });
-                File[] files=folder.listFiles(f->f.isFile()&&f.length()>0&&f.getName().toLowerCase(Locale.ROOT)
-                    .matches(".+\\.(mp4|mkv|webm|mp3|m4a|ogg|opus|flac|mov|avi|wav|aac|m4v|ts|flv|3gp|ogv)"));
-                if(files==null||files.length!=1)throw new IOException();
-                message="Saving to Downloads…";
-                publish(files[0]);
-                result="Saved in Downloads / FlowSave · "+files[0].getName();
-            }catch(Exception e){
-                result=e instanceof IOException?"Cannot save. Check storage and media format.":"Download failed. Check connection, access or try another quality.";
-            }finally{clear(folder);}
-            final String status=result;
+                dl.init(getApplicationContext());
+                getSharedPreferences("engine",0).edit().putBoolean("v3",true).apply();
+                FFmpeg.getInstance().init(getApplicationContext());
+                for(int i=0;i<urls.size()&&!cancelled;i++){
+                    String link=urls.get(i);
+                    String prefix=(i+1)+"/"+urls.size()+"  "+java.net.URI.create(link).getHost();
+                    active=java.util.UUID.randomUUID().toString();
+                    try{
+                        clear(folder);
+                        if(!folder.mkdir())throw new IOException();
+                        String name=download(dl,folder,mode,link,prefix,active);
+                        report+=prefix+"  ✓  "+name+"\n";
+                        saved++;
+                    }catch(Exception e){
+                        report+=prefix+"  ·  "+(cancelled?"Cancelled":Links.failure(e))+"\n";
+                    }finally{active=null;clear(folder);}
+                }
+                summary=(cancelled?"Stopped · ":"")+saved+"/"+urls.size()+" saved in Downloads / FlowSave";
+            }catch(Exception e){summary="Cannot start · "+Links.failure(e);}
+            final String status=summary;
             new Handler(getMainLooper()).post(()->{
                 message=status;busy=false;stopForeground(true);manager.notify(13,note(status,false));stopSelf();
             });
         },"media-worker").start();
         return START_NOT_STICKY;
+    }
+    String download(YoutubeDL dl,File folder,int mode,String link,String prefix,String id)throws Exception {
+        YoutubeDLRequest req=new YoutubeDLRequest(link);
+        req.addOption("--no-playlist").addOption("--playlist-items","1")
+            .addOption("--socket-timeout","20").addOption("--retries","2")
+            .addOption("--no-update").addOption("--restrict-filenames")
+            .addOption("-o",new File(folder,"%(title).80s-%(id).36s.%(ext)s").getPath());
+        if(mode>=4) req.addOption("-f","ba/b").addOption("-x").addOption("--audio-format",mode==4?"mp3":"m4a");
+        else {
+            String cap=mode==0?"":"[height<=?"+new int[]{0,1080,720,480}[mode]+"]";
+            req.addOption("-f","bv*"+cap+"+ba/b"+cap+"/ba");
+        }
+        message=prefix+"  ·  Checking…";
+        manager.notify(12,note(message,true));
+        if(cancelled)throw new InterruptedException();
+        dl.execute(req,id,false,(progress,eta,line)->{
+            if(progress>=0&&SystemClock.elapsedRealtime()-last>1000){
+                last=SystemClock.elapsedRealtime();
+                message=prefix+"  ·  "+Math.round(progress)+"%";
+                manager.notify(12,note(message,true));
+            }
+            return kotlin.Unit.INSTANCE;
+        });
+        if(cancelled)throw new InterruptedException();
+        File[] files=folder.listFiles(f->f.isFile()&&f.length()>0&&f.getName().toLowerCase(Locale.ROOT)
+            .matches(".+\\.(mp4|mkv|webm|mp3|m4a|ogg|opus|flac|mov|avi|wav|aac|m4v|ts|flv|3gp|ogv)"));
+        if(files==null||files.length!=1)throw new IOException();
+        message="Saving to Downloads…";
+        publish(files[0]);
+        return files[0].getName();
     }
     void clear(File dir){
         File[] files=dir.listFiles();
