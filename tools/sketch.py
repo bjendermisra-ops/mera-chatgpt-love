@@ -12,42 +12,72 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     files={name:z.read(name) for name in z.namelist()}
 project=json.loads(crypt(files['project'],True))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not crypt(files['data/logic'],True).strip()
-project.update(my_app_name='FlowSave Lite',my_ws_name='FlowSaveLite',sc_ver_name='1.2',sc_ver_code='3')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveJava7',sc_ver_name='1.3',sc_ver_code='4')
 files['project']=crypt(json.dumps(project))
 source=Path('src/main/java/com/my/newproject59/MainActivity.java').read_text()
 snippet=source[source.index('static class Home'):source.index('        void begin')].replace('static class Home','class Home')
-for section in ('FORMAT','STATUS'):
+for section in ('STATUS',):
     snippet=re.sub('// '+section+'.*?// END '+section,'',snippet,flags=re.S)
-snippet=snippet.replace('Up to 10 links  ·  One format per batch','Lite  /  Direct media links only')
+snippet=snippet.replace('Up to 10 links  ·  One format per batch','Up to 10 links  /  Direct or engine')
 helper=Path('src/main/java/com/my/newproject59/Links.java').read_text()
 helper=helper[helper.index('static final Pattern'):helper.index('static String failure')].replace('static ','')
 for word,package in [('URI','java.net'),('Pattern','java.util.regex'),('Matcher','java.util.regex'),('ArrayList','java.util'),('LinkedHashSet','java.util')]:
     helper=re.sub(r'\b'+word+r'\b',package+'.'+word,helper)
 snippet=snippet.replace('Links.parse','parse')
 snippet+=helper+r'''
+        String extension(String link){
+            String path=android.net.Uri.parse(link).getPath();
+            if(path==null)return "";
+            int dot=path.lastIndexOf('.');
+            if(dot<0)return "";
+            String ext=path.substring(dot+1).toLowerCase(java.util.Locale.ROOT);
+            return ext.matches("mp4|webm|mkv|m4a|mp3|wav|ogg|mov|flac|aac|ogv|opus|m4v|3gp")?ext:"";
+        }
+        long lastTap;
         void begin(String batch){
-            int queued=0;
-            for(String link:parse(batch)){
-            String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(link).toLowerCase(java.util.Locale.ROOT);
-            if(!ext.matches("mp4|webm|mkv|m4a|mp3|wav|ogg|mov|flac|aac")){
-                continue;
-            }
             if(android.os.Build.VERSION.SDK_INT<29){info.setText("Android 10+ required.");return;}
-            android.app.DownloadManager.Request r=new android.app.DownloadManager.Request(android.net.Uri.parse(link));
-            String file="FlowSave-"+java.util.UUID.randomUUID()+"."+ext;
-            r.setTitle(file);
-            r.setNotificationVisibility(1);
-            r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,"FlowSave/"+file);
-            ((android.app.DownloadManager)a.getSystemService("download")).enqueue(r);
-            queued++;
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(lastTap!=0 && now-lastTap<1500)return;
+            lastTap=now;
+            java.util.ArrayList<String> links=parse(batch);
+            boolean engine=mode!=0;
+            for(String link:links)if(extension(link).length()==0)engine=true;
+            if(engine){
+                android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND);
+                send.setClassName("com.my.newproject59.engine","com.my.newproject59.MainActivity");
+                send.setType("text/plain");
+                send.putExtra(android.content.Intent.EXTRA_TEXT,batch);
+                send.putExtra("flow_format",mode);
+                try{
+                    a.startActivity(send);
+                    info.setText("Confirm Download in FlowSave Engine.");
+                }catch(android.content.ActivityNotFoundException e){
+                    info.setText("Install FlowSave Engine for page links and conversion. Direct files work with Best available.");
+                }
+                return;
             }
-            info.setText("Queued "+queued+" direct files. Page links need the full APK.");
+            int queued=0;
+            android.app.DownloadManager dm=(android.app.DownloadManager)a.getSystemService("download");
+            for(String link:links){
+                try{
+                    android.app.DownloadManager.Request r=new android.app.DownloadManager.Request(android.net.Uri.parse(link));
+                    String file="FlowSave-"+java.util.UUID.randomUUID()+"."+extension(link);
+                    r.setTitle(file);
+                    r.setNotificationVisibility(1);
+                    r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,"FlowSave/"+file);
+                    if(dm.enqueue(r)>0)queued++;
+                }catch(RuntimeException ignored){}
+            }
+            info.setText("Queued "+queued+" of "+links.size()+" files. Check Downloads for progress.");
         }
     }
     new Home(MainActivity.this).show();
 '''
 snippet=re.sub(r'(?<![.\w])Activity\b','android.app.Activity',snippet)
 snippet=re.sub(r'(?<![.\w])GradientDrawable\b','android.graphics.drawable.GradientDrawable',snippet)
+# Keep source ASCII across Sketchware import and device-specific encodings.
+snippet=snippet.encode('ascii','backslashreplace').decode('ascii').replace(r'\xb7',r'\u00b7')
+assert '->' not in snippet and '::' not in snippet and snippet.isascii()
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[snippet],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
 files['data/logic']=crypt('@MainActivity.java_onCreate_initializeLogic\n'+json.dumps(block)+'\n\n')
 view=crypt(files['data/view'],True)
@@ -55,8 +85,8 @@ web=json.loads(view.splitlines()[1])
 web.update(id='webview1',type=7,parent='root',parentType=0,index=0)
 web['layout'].update(width=1,height=1,gravity=0,layoutGravity=0)
 files['data/view']=crypt('@main.xml\n'+json.dumps(web)+'\n\n'+view)
-with zipfile.ZipFile('FlowSave-Lite.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Java7-1.3.swb','w',zipfile.ZIP_DEFLATED) as z:
     for k,v in files.items():z.writestr(k,v)
-with zipfile.ZipFile('FlowSave-Lite.swb') as z:
+with zipfile.ZipFile('FlowSave-Java7-1.3.swb') as z:
     assert json.loads(crypt(z.read('data/logic'),True).splitlines()[1])['parameters']==[snippet]
     assert z.testzip() is None

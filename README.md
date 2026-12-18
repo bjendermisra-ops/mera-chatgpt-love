@@ -1,10 +1,10 @@
-# FlowSave 1.2
+# FlowSave 1.3
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
 
 ## Try it
 
-Use the ARM64 test APK on Android 10 or newer. Select Flower, choose Best available, tap Download, then check Files → Downloads → FlowSave. Repeat with MP3. For other sources, paste an HTTPS link or share plain text to FlowSave, then explicitly choose Download. Only use trusted links. The app contacts the source from your device. Do not put private credentials in links.
+Use the ARM64 FlowSave Engine test APK on Android 10 or newer. Select Flower, choose Best available, tap Download, then check Files → Downloads → FlowSave. Repeat with MP3. For other sources, paste an HTTPS link or share plain text to FlowSave, then explicitly choose Download. Only use trusted links. The app contacts the source from your device. Do not put private credentials in links.
 
 Paste up to 10 distinct HTTPS links in one batch. The two-source test button fills the input without starting any network requests. Select Best available and tap Download. Exact duplicates are removed in insertion order. A failed link does not block the next one. The session report lists the host and outcome for each item. Cancellation of an active process is best effort. Remaining items are skipped. The queue and results are held in memory and do not survive process death.
 
@@ -14,9 +14,23 @@ One transfer runs at a time. The foreground service stages a file in private cac
 
 Use JDK 17, Gradle 8.9, Android SDK platform 35 and Android build tools. From this directory first run `python tools/engine.py` to generate the pinned engine resource with Python 3.12 and pip. Verify `python src/main/res/raw/ytdlp --version` prints 2026.12.12. Otherwise the Android dependency supplies its older built-in version. Then run `gradle assembleDebug`. The root is the Android application module. APKs appear under build/outputs/apk/debug. Keep signing keys private. The supplied test artifact was assembled with ECJ, AAPT2, D8 and apksig for arm64-v8a. Gradle packaging and on-device execution remain unverified. Do not use test signing for production.
 
-## Sketchware Lite
+## Sketchware Pro Java 7
 
-Run `python -m pip install pycryptodome` then `python tools/sketch.py "/path/to/original.swb"` from the project root using the original blank NewProject59 backup. This creates a separate direct-file edition using Android DownloadManager. Use Java 8 or higher. No Python or FFmpeg libraries are embedded in Lite. It queues HTTPS media file URLs with known extensions and cannot extract from social pages or convert. Both editions share com.my.newproject59 and cannot be installed side by side. Different signing keys prevent upgrading one over the other.
+Import FlowSave-Java7-1.3.swb as a new project. Its original package is com.my.newproject59. The generated listener code uses Java 7 anonymous classes and ASCII source with Unicode escapes. No Java 8 setting or additional Sketchware libraries are needed for this code.
+
+For a standalone direct-file check, choose Test 2 sources, leave Best available selected and tap Download. Android DownloadManager receives both file requests. Check Downloads for final status. For web pages, mixed batches, resolution selection or audio conversion, install FlowSave Engine (com.my.newproject59.engine) on the same device. The SWB opens that app with the selected URLs and format. Confirm Download there. Each batch contains up to ten distinct HTTPS URLs. The engine can also run independently.
+
+The companion uses a separate package to allow independent Sketchware signing. If a previous test APK uses com.my.newproject59 with a different signing key, Android may reject installing the Sketchware build over it. Preserve any app data before changing installations.
+
+### Rebuild and verify
+
+Run `python -m pip install pycryptodome` and `python tools/sketch.py "/path/to/original.swb"` from the project root with the original blank NewProject59 backup. To check the emitted Java code, use Eclipse ECJ 3.33.0 and SDK 35:
+
+```sh
+python tools/check_swb.py FlowSave-Java7-1.3.swb /path/to/ecj-3.33.0.jar /path/to/android.jar
+```
+
+The test decrypts the saved block, places it in a minimal Activity and checks the Java 7 bytecode version. The 1.2 backup reproduced six lambda errors. Version 1.3 compiled with ten class files. Actual Sketchware import, installation and the two-app handoff still need on-device testing.
 
 ## Test scope
 
