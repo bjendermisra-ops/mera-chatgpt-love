@@ -1,0 +1,110 @@
+package com.my.newproject59;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.drawable.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+
+public class MainActivity extends Activity {
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        new Home(this).show();
+    }
+    static class Home {
+        final Activity a;
+        final LinearLayout stack;
+        final int mint=0xff70f5ca, white=0xfff3f6ff, muted=0xffabbcd0, ink=0xff0d1420;
+        EditText input;
+        TextView info;
+        int mode=0;
+        Home(Activity activity) { a=activity; stack=new LinearLayout(a); }
+        int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
+        GradientDrawable box(int c){
+            GradientDrawable g=new GradientDrawable();
+            g.setColor(c);g.setCornerRadius(dp(16));return g;
+        }
+        TextView label(String text,int size,int color,int gap){
+            TextView t=new TextView(a);t.setTextSize(size);t.setTextColor(color);t.setText(text);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+            p.topMargin=dp(gap);stack.addView(t,p);return t;
+        }
+        TextView action(String name,int color){
+            TextView t=label(name,16,color==mint?ink:white,12);
+            t.setGravity(Gravity.CENTER);t.setBackground(box(color));t.setPadding(16,dp(15),16,dp(15));
+            t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            return t;
+        }
+        void fill(String raw){
+            java.util.regex.Matcher m=java.util.regex.Pattern.compile("https://[^\\s<>]+").matcher(raw);
+            if(m.find())input.setText(m.group());
+            else info.setText("Copy an HTTPS media link first.");
+        }
+        void show(){
+            ScrollView scroll=new ScrollView(a);scroll.setBackgroundColor(ink);
+            scroll.setOnApplyWindowInsetsListener((v,i)->{
+                v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
+            });
+            stack.setOrientation(LinearLayout.VERTICAL);stack.setPadding(dp(23),dp(28),dp(23),dp(32));
+            scroll.addView(stack);a.setContentView(scroll);
+            label("↓   F L O W S A V E",14,mint,4);
+            label("Save for later",34,white,27).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            label("Video & audio  /  On this device",15,muted,5);
+            input=new EditText(a);input.setHint("Paste an https:// link");input.setHintTextColor(muted);
+            input.setTextColor(white);input.setTextSize(16);input.setSingleLine(true);
+            input.setInputType(17);input.setBackground(box(0xff1b2a3c));input.setPadding(dp(16),dp(18),dp(16),dp(18));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(26);stack.addView(input,p);
+            action("Paste link",0xff23354b).setOnClickListener(v->{
+                android.content.ClipData c=((android.content.ClipboardManager)a.getSystemService("clipboard")).getPrimaryClip();
+                if(c!=null&&c.getItemCount()>0)fill(String.valueOf(c.getItemAt(0).getText()));
+                else info.setText("Clipboard is empty.");
+            });
+            // FORMAT
+            final String[] options={"Best available","Up to 1080p","Up to 720p","Up to 480p","MP3 audio","M4A audio"};
+            TextView format=action(options[0]+"   ▾",0xff23354b);
+            format.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Output preference")
+                .setSingleChoiceItems(options,mode,(dialog,n)->{mode=n;format.setText(options[n]+"   ▾");dialog.dismiss();}).show());
+            // END FORMAT
+            action("Download   ↓",mint).setOnClickListener(v->{
+                String link=input.getText().toString().trim();
+                try{
+                    java.net.URI u=new java.net.URI(link);
+                    if(!"https".equals(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)throw new Exception();
+                    begin(link);
+                }catch(Exception e){info.setText("Check the HTTPS link and try again.");}
+            });
+            info=label("Ready",15,mint,20);info.setAccessibilityLiveRegion(1);
+            action("Open Downloads",0xff1c293b).setOnClickListener(v->{
+                try{a.startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS"));}
+                catch(Exception e){info.setText("Open Files → Downloads.");}
+            });
+            label("TRY A SAMPLE",12,muted,26);
+            action("Flower  ·  CC0 video",0xff1c293b).setOnClickListener(v->input.setText("https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"));
+            label("Use only media you have permission to save. Private and protected links are unsupported.",13,muted,18);
+            if(Intent.ACTION_SEND.equals(a.getIntent().getAction()))fill(String.valueOf(a.getIntent().getStringExtra(Intent.EXTRA_TEXT)));
+            // STATUS
+            Runnable watch=new Runnable(){
+                String last="";
+                public void run(){
+                    if(a.isDestroyed()||a.isFinishing())return;
+                    String msg=Transfer.message;
+                    if(!msg.equals(last)){last=msg;info.setText(msg);}
+                    info.postDelayed(this,900);
+                }
+            };
+            watch.run();
+            // END STATUS
+        }
+        void begin(String link){
+            if(Transfer.busy){info.setText("Wait for the current download.");return;}
+            if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0
+                &&!a.getPreferences(0).getBoolean("asked",false)){
+                a.getPreferences(0).edit().putBoolean("asked",true).apply();
+                a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
+            }
+            a.startForegroundService(new Intent(a,Transfer.class).putExtra("url",link).putExtra("mode",mode));
+            info.setText("Starting…");
+        }
+    }
+}
