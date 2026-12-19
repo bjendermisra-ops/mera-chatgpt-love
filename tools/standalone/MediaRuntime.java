@@ -12,7 +12,12 @@ final class MediaRuntime {
     private final Context context;
     private static volatile Process current;
     private static final Pattern progress=Pattern.compile("\\[download\\]\\s+([0-9.]+)%");
-    MediaRuntime(Context c) throws Exception {
+    private static MediaRuntime instance;
+    static synchronized MediaRuntime open(Context c)throws Exception {
+        if(instance==null)instance=new MediaRuntime(c.getApplicationContext());
+        return instance;
+    }
+    private MediaRuntime(Context c) throws Exception {
         context=c;
         bin=new File(c.getApplicationInfo().nativeLibraryDir);
         root=new File(c.getNoBackupFilesDir(),"media-v15");
@@ -68,7 +73,15 @@ final class MediaRuntime {
         Request addOption(String... values){Collections.addAll(args,values);return this;}
     }
     interface Listener {void update(float percent);}
-    void run(Request request,Listener listener)throws Exception{
+    String probe(String link)throws Exception{
+        Request req=new Request(link);
+        req.addOption("--no-playlist","--playlist-items","1","--simulate","--no-update","--socket-timeout","10","--retries","0",
+            "--extractor-retries","0","--print","FLOW:%(formats.:.{height,width,vcodec,ext,has_drm})j");
+        return run(req,null);
+    }
+    synchronized String run(Request request,Listener listener)throws Exception{
+        boolean scan=listener==null;
+        String result="";
         List<String> args=new ArrayList<String>();
         Collections.addAll(args,bin+"/libpython.so",root+"/media.pyz","--ignore-config","--no-cache-dir","--newline",
             "--js-runtimes","quickjs:"+bin+"/libqjs.so","--ffmpeg-location",bin+"/libffmpeg.so");
@@ -89,10 +102,12 @@ final class MediaRuntime {
             while((line=lines.readLine())!=null){
                 if(Transfer.cancelled)throw new InterruptedException();
                 Matcher m=progress.matcher(line);
-                if(m.find())listener.update(Float.parseFloat(m.group(1)));
+                if(scan&&line.startsWith("FLOW:"))result=line.substring(5);
+                if(!scan&&m.find())listener.update(Float.parseFloat(m.group(1)));
                 if(line.contains("ERROR:"))error=line;
             }
             if(p.waitFor()!=0)throw new Exception(error);
+            return result;
         }finally{current=null;p.destroy();}
     }
 }

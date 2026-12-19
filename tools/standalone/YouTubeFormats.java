@@ -1,0 +1,45 @@
+package com.my.newproject59;
+
+import java.net.URI;
+import java.util.*;
+import org.json.*;
+
+final class YouTubeFormats {
+    static boolean matches(String link){
+        String host=URI.create(link).getHost();
+        if(host==null)return false;
+        host=host.toLowerCase(Locale.ROOT);
+        return host.equals("youtu.be")||host.equals("youtube.com")||host.endsWith(".youtube.com")
+            ||host.equals("youtube-nocookie.com")||host.endsWith(".youtube-nocookie.com");
+    }
+    static SortedMap<Integer,Integer> sizes(String json)throws JSONException{
+        SortedMap<Integer,Integer> out=new TreeMap<Integer,Integer>(Collections.reverseOrder());
+        JSONArray formats=new JSONArray(json);
+        for(int i=0;i<formats.length();i++){
+            JSONObject f=formats.getJSONObject(i);
+            int h=f.optInt("height",0),w=f.optInt("width",0);
+            if(h<1||w<1||h>16384||w>16384||"none".equals(f.optString("vcodec"))
+                ||"mhtml".equals(f.optString("ext"))||f.optBoolean("has_drm",false))continue;
+            int edge=Math.min(h,w);
+            if(!out.containsKey(edge)||out.get(edge)<h)out.put(edge,h);
+        }
+        return out;
+    }
+    static String selector(int mode,int exact){
+        if(mode==4||mode==5)return "ba/b";
+        String filter="";
+        if(exact>0)filter="[height="+exact+"]";
+        else if(mode>=1&&mode<=3)filter="[height<="+new int[]{0,1080,720,480}[mode]+"]";
+        return "bv"+filter+"+ba[ext=m4a]/bv"+filter+"+ba/b"+filter;
+    }
+    static void apply(MediaRuntime.Request req,int mode,int exact){
+        req.addOption("-f",selector(mode,exact));
+        if(mode==4||mode==5){
+            req.addOption("-x").addOption("--audio-format",mode==4?"mp3":"m4a");
+            if(mode==4)req.addOption("--audio-quality","0");
+        }else{
+            req.addOption("-S","res,fps,vcodec:h264,acodec:aac");
+            req.addOption("--merge-output-format","mp4").addOption("--recode-video","mp4");
+        }
+    }
+}
