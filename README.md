@@ -1,6 +1,10 @@
-# FlowSave One 1.8
+# FlowSave One 1.9
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
+
+## Raavan Black Edition
+
+Paste & Download reads the clipboard on explicit tap when the field is empty. Download Now uses the entered links and selected preset without a separate size lookup. Choose quality opens the optional review sheet. YouTube segmented transfers request up to four fragments concurrently where supported. A local 12-second HLS fixture with 180 ms added per segment completed in 6.41 and 4.64 seconds sequentially and 3.05 and 2.95 seconds with four workers. This is a synthetic host test. Phone and live YouTube speed will vary. Successful transfers show estimated setup, transfer and finish durations from engine events when reported.
 
 ## Transfer feedback
 
@@ -8,19 +12,19 @@ The app prepares local runtime files in the background on launch. After confirma
 
 ## YouTube format review
 
-Paste a single public HTTPS link for a video you may save. Audio and MP4 presets are immediately selectable. The independent size lookup stops on dismissal or after 60 seconds. Downloads still require source access and first-run setup. Quality caps use the shorter edge and are checked before saving. Review download queries the source for its advertised video sizes. Select a specific MP4 resolution, highest available, Classic MP3 or M4A. The number for vertical video denotes its short edge. Multi-link batches retain the shared quality presets. The YouTube path no longer falls back to an audio-only file on a video request. MediaExtractor checks output tracks and selected height before publishing. Other hosts retain the existing format selection.
+Paste a single public HTTPS link for a video you may save. Audio and MP4 presets are immediately selectable. The independent size lookup stops on dismissal or after 60 seconds. Downloads still require source access and first-run setup. Quality caps use the shorter edge and are checked before saving. Choose quality queries the source for its advertised video sizes. Select a specific MP4 resolution, highest available, Classic MP3 or M4A. The number for vertical video denotes its short edge. Multi-link batches retain the shared quality presets. The YouTube path no longer falls back to an audio-only file on a video request. MediaExtractor checks output tracks and selected height before publishing. Other hosts retain the existing format selection.
 
 A host test with a vertical Short returned six sizes through 720 x 1280. The source denied both audio and video media requests with HTTP 403. The bundled selector with local split-track fixtures produced H.264 and AAC at 480 x 854 (480p preset) and 720 x 1280 (exact selection), plus an audio-only MP3. Android device operation remains unverified.
 
 ## Single Sketchware project
 
-Import FlowSave-One-1.8.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+Import FlowSave-One-1.9.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
 
-Tap Try a sample link, Two links, Review download, Best available and Download. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select Classic MP3 for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
+Tap Try a sample link, Two links, Choose quality, Best available and Download. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select Classic MP3 for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
 
-To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-One-1.8.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+To regenerate the standalone archive, install pycryptodome and cairosvg with native Cairo, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-One-1.9.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
 
-The 1.8 archive was unpacked, compiled in a minimal launcher harness (37 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
+The 1.9 archive was unpacked, compiled in a minimal launcher harness (42 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
 
 ## Previous 1.4 companion edition
 
@@ -30,15 +34,15 @@ The Gradle application and tools/sketch.py below describe the older two-package 
 
 The engine can run by itself. The 1.4 test build uses a new test signing key and package com.my.newproject59.engine14. It can coexist with 1.3. Install the matching engine when using the Sketchware front end.
 
-Review download opens a format picker. MP4 mode prefers compatible streams and requests FFmpeg conversion when required. Classic MP3 and M4A are audio modes. When a single direct media URL responds to HTTPS HEAD with a media type and length, the review displays the original size. Converted size is unknown in advance. Requests with missing metadata remain downloadable.
+Choose quality opens a format picker. MP4 mode prefers compatible streams and requests FFmpeg conversion when required. Classic MP3 and M4A are audio modes. When a single direct media URL responds to HTTPS HEAD with a media type and length, the review displays the original size. Converted size is unknown in advance. Requests with missing metadata remain downloadable.
 
 Android 10 or newer can publish app-owned downloads through MediaStore. No manage-all-files permission is requested. For a custom destination tap Save to in the engine, choose a writable subfolder in the system picker and grant access. The engine remembers the folder until changed. If access is revoked, reselect the folder or reset to Downloads. Android may not permit granting a storage root. The Sketchware front end can route direct files to this feature through Save to > Use Engine. Confirm the actual destination in the engine before starting. Open Downloads shows the system Downloads view. For custom folders, browse to the chosen folder in Files.
 
 ## Try it
 
-Use the ARM64 FlowSave Engine test APK on Android 10 or newer. Select Flower, choose Best available, tap Review download, then Download, then check Files → Downloads → FlowSave. Repeat with MP3. For other sources, paste an HTTPS link or share plain text to FlowSave, then explicitly choose Download. Only use trusted links. The app contacts the source from your device. Do not put private credentials in links.
+Use the ARM64 FlowSave Engine test APK on Android 10 or newer. Select Flower, choose Best available, tap Choose quality, then Download, then check Files → Downloads → FlowSave. Repeat with MP3. For other sources, paste an HTTPS link or share plain text to FlowSave, then explicitly choose Download. Only use trusted links. The app contacts the source from your device. Do not put private credentials in links.
 
-Paste up to 10 distinct HTTPS links in one batch. The two-source test button fills the input without starting any network requests. Select Best available and tap Review download, then Download. Exact duplicates are removed in insertion order. A failed link does not block the next one. The session report lists the host and outcome for each item. Cancellation of an active process is best effort. Remaining items are skipped. The queue and results are held in memory and do not survive process death.
+Paste up to 10 distinct HTTPS links in one batch. The two-source test button fills the input without starting any network requests. Select Best available and tap Choose quality, then Download. Exact duplicates are removed in insertion order. A failed link does not block the next one. The session report lists the host and outcome for each item. Cancellation of an active process is best effort. Remaining items are skipped. The queue and results are held in memory and do not survive process death.
 
 One transfer runs at a time. The foreground service stages a file in private cache and publishes it through MediaStore. Allow free space for both temporary and final files and any merged tracks. Quality choices are upper bounds when the source provides height. Best output may be WebM or another container. Playback depends on device codecs. Restricted pages, login, rights restrictions and source changes can prevent downloads. No login, DRM handling, persistent queue, manual pause/resume, search, or built-in player.
 
@@ -50,13 +54,13 @@ Use JDK 17, Gradle 8.9, Android SDK platform 35 and Android build tools. From th
 
 Import FlowSave-Java7-1.4.swb as a new project. Its original package is com.my.newproject59. The generated listener code uses Java 7 anonymous classes and ASCII source with Unicode escapes. No Java 8 setting or additional Sketchware libraries are needed for this code.
 
-For a standalone direct-file check, choose Test 2 sources, leave Best available selected and tap Review download, then Download. Android DownloadManager receives both file requests. Check Downloads for final status. For web pages, mixed batches, resolution selection or audio conversion, install FlowSave Engine (com.my.newproject59.engine14) on the same device. The SWB opens that app with the selected URLs and format. Confirm Download there. Each batch contains up to ten distinct HTTPS URLs. The engine can also run independently.
+For a standalone direct-file check, choose Test 2 sources, leave Best available selected and tap Choose quality, then Download. Android DownloadManager receives both file requests. Check Downloads for final status. For web pages, mixed batches, resolution selection or audio conversion, install FlowSave Engine (com.my.newproject59.engine14) on the same device. The SWB opens that app with the selected URLs and format. Confirm Download there. Each batch contains up to ten distinct HTTPS URLs. The engine can also run independently.
 
 The companion uses a separate package to allow independent Sketchware signing. If a previous test APK uses com.my.newproject59 with a different signing key, Android may reject installing the Sketchware build over it. Preserve any app data before changing installations.
 
 ### Rebuild and verify
 
-Run `python -m pip install pycryptodome` and `python tools/sketch.py "/path/to/original.swb"` from the project root with the original blank NewProject59 backup. To check the emitted Java code, use Eclipse ECJ 3.33.0 and SDK 35:
+Run `python -m pip install pycryptodome and cairosvg with native Cairo` and `python tools/sketch.py "/path/to/original.swb"` from the project root with the original blank NewProject59 backup. To check the emitted Java code, use Eclipse ECJ 3.33.0 and SDK 35:
 
 ```sh
 python tools/check_swb.py FlowSave-Java7-1.4.swb /path/to/ecj-3.33.0.jar /path/to/android.jar
