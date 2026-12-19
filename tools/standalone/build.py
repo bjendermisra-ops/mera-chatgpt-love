@@ -12,7 +12,7 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='1.7',sc_ver_code='8')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='1.8',sc_ver_code='9')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -43,7 +43,8 @@ s=s.replace('                    mode=group.getCheckedRadioButtonId()-100;', """
                     mode=exactHeight>0?6:selected-100;""")
 s=s.replace('            final String path=android.net.Uri.parse(link).getPath();', Path(__file__).with_name('quality.inc').read_text()+'            final String path=android.net.Uri.parse(link).getPath();')
 s=s.replace('.putExtra("mode",mode)', '.putExtra("mode",mode).putExtra("exactHeight",exactHeight)')
-add('FlowActivity',s)
+from dashboard import home, service
+add('FlowActivity',home(s))
 s=(src/'Transfer.java').read_text().replace('MainActivity','FlowActivity')
 s=re.sub('import com.yausername.*?;','',s)
 s=s[:s.index('    static volatile String active')]+'''    static void cancel(){
@@ -66,7 +67,7 @@ s=s.replace('    private String tree=', '    private int exactHeight;\n    priva
 s=s.replace('        tree=intent.getStringExtra', '        exactHeight=intent.getIntExtra("exactHeight",0);\n        tree=intent.getStringExtra')
 s=s.replace('        if(mode==6) req', '        if(YouTubeFormats.matches(link))YouTubeFormats.apply(req,mode,exactHeight);\n        else if(mode==6) req')
 s=s.replace('        message="Saving file',Path(__file__).with_name('verify.inc').read_text()+'        message="Saving file')
-add('Transfer',s)
+add('Transfer',service(s))
 files[assets+'media.pyz']=(root/'src/main/res/raw/ytdlp').read_bytes()
 pins={'library':'579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef','ffmpeg':'0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'}
 for name,pin in pins.items():
@@ -82,5 +83,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-One-1.7.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-One-1.8.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

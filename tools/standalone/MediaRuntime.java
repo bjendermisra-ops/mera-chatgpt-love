@@ -11,7 +11,7 @@ final class MediaRuntime {
     private final File root,bin;
     private final Context context;
     private static volatile Process current;
-    private static final Pattern progress=Pattern.compile("\\[download\\]\\s+([0-9.]+)%");
+    private static final Pattern progress=Pattern.compile("\\[download\\]\\s+([0-9]+(?:[.][0-9]+)?)%");
     private static MediaRuntime instance;
     static synchronized MediaRuntime open(Context c)throws Exception {
         if(instance==null)instance=new MediaRuntime(c.getApplicationContext());
@@ -72,7 +72,7 @@ final class MediaRuntime {
         Request(String link){url=link;}
         Request addOption(String... values){Collections.addAll(args,values);return this;}
     }
-    interface Listener {void update(float percent);}
+    interface Listener {void update(String title,int percent,String detail);}
     static final class Scan extends Request implements Runnable {
         volatile boolean stopped;
         private volatile Process child;
@@ -117,13 +117,26 @@ final class MediaRuntime {
             String line;
             while((line=lines.readLine())!=null){
                 if(Transfer.cancelled)throw new InterruptedException();
-                Matcher m=progress.matcher(line);
                 if(scan&&line.startsWith("FLOW:"))result=line.substring(5);
-                if(!scan&&m.find())listener.update(Float.parseFloat(m.group(1)));
+                if(!scan)event(line,listener);
                 if(line.contains("ERROR:"))error=line;
             }
             if(p.waitFor()!=0)throw new Exception(error);
             return result;
         }finally{if(scan)job.child=null;else current=null;p.destroy();}
+    }
+    static void event(String line,Listener listener){
+        Matcher m=progress.matcher(line);
+        if(m.find()){
+            int n=Math.min(100,Math.round(Float.parseFloat(m.group(1))));
+            String stats=line.substring(m.end()).trim();
+            listener.update("Downloading track",n,stats.matches("[0-9a-zA-Z .:/~%()_-]{1,90}")?stats:"Receiving media data");
+        }else if(line.startsWith("[Merger]"))listener.update("Combining video and audio",-1,"Creating one playable file");
+        else if(line.startsWith("[ExtractAudio]"))listener.update("Processing audio",-1,"Preparing the audio file on this device");
+        else if(line.startsWith("[VideoConvertor]")||line.startsWith("[VideoRemuxer]"))listener.update("Processing video",-1,"Preparing the video file on this device");
+        else if(line.startsWith("[download] Destination:"))listener.update("Starting transfer",-1,"Waiting for the first bytes of this track");
+        else if(line.startsWith("[info]")&&line.contains("Downloading"))listener.update("Opening media stream",-1,"Connecting to the selected format");
+        else if(line.startsWith("[youtube]")&&line.contains("Downloading"))listener.update("Finding media streams",-1,"Looking up video quality and audio on YouTube");
+        else if(line.contains("Retrying"))listener.update("Retrying connection",-1,"The source did not respond. Trying again.");
     }
 }
