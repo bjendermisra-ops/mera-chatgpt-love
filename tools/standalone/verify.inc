@@ -12,7 +12,11 @@
                     if(mime.startsWith("audio/")&&(mode!=4||mime.equals("audio/mpeg")))audio=true;
                     if(mime.startsWith("video/")){
                         video=true;
-                        if(exactHeight<=0||(track.containsKey("height")&&track.getInteger("height")==exactHeight))valid=true;
+                        int limit=YouTubeFormats.cap(mode);
+                        if(track.containsKey("height")&&track.containsKey("width")){
+                            int h=track.getInteger("height"),w=track.getInteger("width");
+                            valid=h>0&&w>0&&(exactHeight<=0||h==exactHeight)&&(limit==0||Math.min(h,w)<=limit);
+                        }
                     }
                 }
             }finally{check.release();}

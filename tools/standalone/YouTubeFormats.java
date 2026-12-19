@@ -25,11 +25,14 @@ final class YouTubeFormats {
         }
         return out;
     }
+    static int cap(int mode){
+        return mode>=1&&mode<=3?new int[]{0,1080,720,480}[mode]:0;
+    }
     static String selector(int mode,int exact){
         if(mode==4||mode==5)return "ba/b";
         String filter="";
         if(exact>0)filter="[height="+exact+"]";
-        else if(mode>=1&&mode<=3)filter="[height<="+new int[]{0,1080,720,480}[mode]+"]";
+
         return "bv"+filter+"+ba[ext=m4a]/bv"+filter+"+ba/b"+filter;
     }
     static void apply(MediaRuntime.Request req,int mode,int exact){
@@ -38,7 +41,8 @@ final class YouTubeFormats {
             req.addOption("-x").addOption("--audio-format",mode==4?"mp3":"m4a");
             if(mode==4)req.addOption("--audio-quality","0");
         }else{
-            req.addOption("-S","res,fps,vcodec:h264,acodec:aac");
+            int limit=exact>0?0:cap(mode);
+            req.addOption("-S",(limit>0?"res:"+limit:"res")+",fps,vcodec:h264,acodec:aac");
             req.addOption("--merge-output-format","mp4").addOption("--recode-video","mp4");
         }
     }

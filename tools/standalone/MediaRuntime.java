@@ -73,8 +73,21 @@ final class MediaRuntime {
         Request addOption(String... values){Collections.addAll(args,values);return this;}
     }
     interface Listener {void update(float percent);}
-    String probe(String link)throws Exception{
-        Request req=new Request(link);
+    static final class Scan extends Request implements Runnable {
+        volatile boolean stopped;
+        private volatile Process child;
+        Scan(String link){super(link);}
+        public void run(){
+            stopped=true;
+            Process p=child;
+            if(p!=null)p.destroyForcibly();
+        }
+        void attach(Process p){
+            child=p;
+            if(stopped)run();
+        }
+    }
+    String probe(Scan req)throws Exception{
         req.addOption("--no-playlist","--playlist-items","1","--simulate","--no-update","--socket-timeout","10","--retries","0",
             "--extractor-retries","0","--print","FLOW:%(formats.:.{height,width,vcodec,ext,has_drm})j");
         return run(req,null);
@@ -94,7 +107,10 @@ final class MediaRuntime {
         env.put("HOME",root.toString());env.put("TMPDIR",context.getCacheDir().toString());
         env.put("PATH",env.get("PATH")+":"+bin);
         if(Transfer.cancelled)throw new InterruptedException();
-        Process p=builder.start();current=p;
+        Scan job=scan?(Scan)request:null;
+        if(scan&&(job.stopped||Transfer.busy))throw new InterruptedException();
+        Process p=builder.start();
+        if(scan)job.attach(p);else current=p;
         String error="";
         try(BufferedReader lines=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){
             if(Transfer.cancelled)throw new InterruptedException();
@@ -108,6 +124,6 @@ final class MediaRuntime {
             }
             if(p.waitFor()!=0)throw new Exception(error);
             return result;
-        }finally{current=null;p.destroy();}
+        }finally{if(scan)job.child=null;else current=null;p.destroy();}
     }
 }
