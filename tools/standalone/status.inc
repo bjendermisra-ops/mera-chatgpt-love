@@ -34,6 +34,8 @@
                     if(busy)pending=0;
                     long now=SystemClock.elapsedRealtime();
                     boolean running=busy||pending>now;
+                    if(active!=running){state.setText(running?"●  ACTIVE":"●  STANDBY");motion.invalidate();}
+                    if(busy)motion.invalidate();
                     card.setVisibility(running?View.VISIBLE:View.GONE);
                     reviewButton.setEnabled(!running);
                     reviewButton.setAlpha(running?0.45f:1f);

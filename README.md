@@ -1,8 +1,12 @@
-# FlowSave One 1.9
+# FlowSave One 2.0
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
 
-## Raavan Black Edition
+## Interface
+
+The native FlowSave header uses a procedural wireframe that animates during transfers and respects the Android animation setting. The download engine is unchanged from version 1.9.
+
+## Quick downloads
 
 Paste & Download reads the clipboard on explicit tap when the field is empty. Download Now uses the entered links and selected preset without a separate size lookup. Choose quality opens the optional review sheet. YouTube segmented transfers request up to four fragments concurrently where supported. A local 12-second HLS fixture with 180 ms added per segment completed in 6.41 and 4.64 seconds sequentially and 3.05 and 2.95 seconds with four workers. This is a synthetic host test. Phone and live YouTube speed will vary. Successful transfers show estimated setup, transfer and finish durations from engine events when reported.
 
@@ -18,13 +22,13 @@ A host test with a vertical Short returned six sizes through 720 x 1280. The sou
 
 ## Single Sketchware project
 
-Import FlowSave-One-1.9.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+Import FlowSave-One-2.0.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
 
 Tap Try a sample link, Two links, Choose quality, Best available and Download. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select Classic MP3 for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
 
-To regenerate the standalone archive, install pycryptodome and cairosvg with native Cairo, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-One-1.9.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-One-2.0.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
 
-The 1.9 archive was unpacked, compiled in a minimal launcher harness (42 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
+The 2.0 archive was unpacked, compiled in a minimal launcher harness (43 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
 
 ## Previous 1.4 companion edition
 
@@ -60,7 +64,7 @@ The companion uses a separate package to allow independent Sketchware signing. I
 
 ### Rebuild and verify
 
-Run `python -m pip install pycryptodome and cairosvg with native Cairo` and `python tools/sketch.py "/path/to/original.swb"` from the project root with the original blank NewProject59 backup. To check the emitted Java code, use Eclipse ECJ 3.33.0 and SDK 35:
+Run `python -m pip install pycryptodome` and `python tools/sketch.py "/path/to/original.swb"` from the project root with the original blank NewProject59 backup. To check the emitted Java code, use Eclipse ECJ 3.33.0 and SDK 35:
 
 ```sh
 python tools/check_swb.py FlowSave-Java7-1.4.swb /path/to/ecj-3.33.0.jar /path/to/android.jar

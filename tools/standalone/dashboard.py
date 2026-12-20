@@ -71,19 +71,22 @@ def theme(s):
     j=s.index('            input=new EditText',i)
     s=s[:i]+part('hero')+s[j:]
     s=s.replace('            final TextView reviewButton=',part('quick')+'            final TextView reviewButton=')
-    s=s.replace('action("Review download   ↓",mint)','action("Choose quality   /   Review links",0xff271416)')
+    s=s.replace('action("Review download   ↓",mint)','action("Choose quality   /   Review links",0xff0d2021)')
     s=s.replace('reviewButton.setEnabled(!running);','reviewButton.setEnabled(!running);quick.setEnabled(!running);quick.setAlpha(running?0.4f:1f);')
     s=s.replace('dp(23),dp(28),dp(23)','dp(18),dp(10),dp(18)')
     s=s.replace('Paste a video or audio link','Paste up to 10 links, one per line')
-    s=s.replace('g.setColor(c);g.setCornerRadius(dp(16));','''g.setColor(c);g.setCornerRadius(dp(10));
+    s=s.replace('g.setColor(c);g.setCornerRadius(dp(16));','''g.setColor(c);g.setCornerRadius(dp(6));
             if(c==mint){
                 g.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-                g.setColors(new int[]{0xffffc55f,0xffff693d});
-            }else if(c!=ink)g.setStroke(dp(1),0xff493033);''')
-    s=s.replace('t.setBackground(box(color));','t.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x38ffbd81),box(color),null));')
-    for old,new in [('70f5ca','ffb85b'),('0d1420','080709'),('abbcd0','c8b9b4'),('f3f6ff','fff6ea'),('1b2a3c','141113'),('23354b','21191b'),('142235','181214'),('1c293b','141113'),('132d35','201113'),('2b5558','903523'),('355056','512327')]:
+                g.setColors(new int[]{0xff93ff54,0xff20ffc4});
+            }else if(c!=ink)g.setStroke(dp(1),0xff23413b);''')
+    s=s.replace('t.setBackground(box(color));','t.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x3850ffac),box(color),null));')
+    for old,new in [('70f5ca','67ff9d'),('0d1420','030607'),('abbcd0','a5bdb7'),('f3f6ff','ebfff9'),('1b2a3c','091312'),('23354b','10201d'),('142235','0a1215'),('1c293b','091312'),('132d35','081c19'),('2b5558','23856a'),('355056','124638')]:
         s=s.replace('0xff'+old,'0xff'+new)
-    s=s.replace('group.addView(', 'group.addView(').replace('final RadioGroup group=new RadioGroup(a);','''final RadioGroup group=new RadioGroup(a);
+    s=s.replace('t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);','t.setTypeface(android.graphics.Typeface.create("monospace",1));t.setTextSize(14);')
+    s=s.replace('input.setTextSize(16);','input.setTextSize(14);input.setTypeface(android.graphics.Typeface.MONOSPACE);input.setHighlightColor(0x5544ff99);')
+    s=s.replace('final TextView hint=inside','detail.setTypeface(android.graphics.Typeface.MONOSPACE);final TextView hint=inside')
+    s=s.replace('final RadioGroup group=new RadioGroup(a);','''final RadioGroup group=new RadioGroup(a);
             group.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener(){
                 public void onChildViewAdded(View p,View child){
                     if(child instanceof RadioButton)((RadioButton)child).setButtonTintList(android.content.res.ColorStateList.valueOf(mint));
