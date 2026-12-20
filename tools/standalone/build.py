@@ -12,7 +12,7 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='2.0',sc_ver_code='11')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='2.2',sc_ver_code='13')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -45,7 +45,13 @@ s=s.replace('            final String path=android.net.Uri.parse(link).getPath()
 s=s.replace('.putExtra("mode",mode)', '.putExtra("mode",mode).putExtra("exactHeight",exactHeight)')
 from dashboard import home, service
 from dashboard import theme
-add('FlowActivity',theme(home(s)))
+s=theme(home(s))
+s=s.replace('        void show(){',Path(__file__).with_name('hybrid.inc').read_text()+'        void show(){')
+s=s[:s.index('            TextView samples=action')]+'''            action("Formats & media guide",0xff0d2021).setOnClickListener(new View.OnClickListener(){public void onClick(View v){showGuide(false);}});
+'''+s[s.index('            label("Use only media'):]
+s=s.replace('    static class Home {','    protected void onDestroy(){if(home!=null&&home.guide!=null)home.guide.dismiss();super.onDestroy();}\n    static class Home {')
+assert 'showGuide(false)' in s and 'void openGuide(' in s and 'onDestroy()' in s
+add('FlowActivity',s)
 s=(src/'Transfer.java').read_text().replace('MainActivity','FlowActivity')
 s=re.sub('import com.yausername.*?;','',s)
 s=s[:s.index('    static volatile String active')]+'''    static void cancel(){
@@ -84,5 +90,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-One-2.0.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Hybrid-2.2.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

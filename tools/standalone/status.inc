@@ -25,6 +25,9 @@
             final TextView report=new TextView(a);report.setTextColor(muted);report.setTextSize(14);
             report.setPadding(0,dp(8),0,dp(8));report.setTextIsSelectable(true);
             stack.addView(report,stack.indexOfChild(info)+1,new LinearLayout.LayoutParams(-1,-2));
+            final TextView savedHelp=action("Find saved files",0xff0d2021);
+            stack.removeView(savedHelp);stack.addView(savedHelp,stack.indexOfChild(report)+1);
+            savedHelp.setOnClickListener(new View.OnClickListener(){public void onClick(View v){showGuide(true);}});
             Runnable watch=new Runnable(){
                 boolean active;
                 String last="";
@@ -64,6 +67,7 @@
                     info.setVisibility(running||"Ready".contentEquals(info.getText())?View.GONE:View.VISIBLE);
                     active=running;
                     String log=Transfer.report;
+                    savedHelp.setVisibility(!running&&log.contains("✓")?View.VISIBLE:View.GONE);
                     report.setVisibility(!running&&!log.isEmpty()?View.VISIBLE:View.GONE);
                     if(!log.contentEquals(report.getText()))report.setText(log);
                     info.postDelayed(this,running?300:650);

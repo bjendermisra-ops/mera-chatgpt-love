@@ -46,7 +46,7 @@
             LinearLayout wordmark=new LinearLayout(a);
             wordmark.setOrientation(LinearLayout.VERTICAL);wordmark.setGravity(Gravity.CENTER_VERTICAL);
             TextView badge=inside(wordmark,11,mint);
-            badge.setTypeface(android.graphics.Typeface.MONOSPACE);badge.setText(">_   FS  /  02.0");
+            badge.setTypeface(android.graphics.Typeface.MONOSPACE);badge.setText(">_   FS  /  02.2");
             TextView brand=inside(wordmark,33,white);
             brand.setTypeface(android.graphics.Typeface.create("sans-serif-black",0));
             brand.setLetterSpacing(-.045f);brand.setText("FlowSave");

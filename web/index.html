@@ -2,26 +2,19 @@
 <html lang="en"><head>
 <meta name="monetag" content="4c2d095bc71e5374b2b19577ba9480d5">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#060b0a"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#060b0a"><meta name="referrer" content="strict-origin-when-cross-origin">
 <title>FlowSave — Save audio and video files</title>
 <meta name="description" content="Save direct audio and video files in your browser, or share media links to FlowSave on Android.">
-<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
-</head><body>
-<header><strong><span>↳</span> FlowSave</strong><a href="#help">How it works ↘</a></header>
-<main>
-<section class="hero"><div><small>● &nbsp; WEB EDITION</small><h1>Save your<br><em>media.</em></h1></div><canvas width="620" height="480" aria-hidden="true"></canvas></section>
-<section class="tool">
-<div class="row"><label for="link">Media links</label><button id="paste">Paste</button></div>
-<textarea id="link" rows="3" maxlength="65536" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Paste an https:// link here"></textarea>
-<div class="row"><span id="count">0 / 10 links</span><button id="clear">Clear</button></div>
-<button id="save">↓ &nbsp; Save direct file</button>
-<div class="actions"><button id="share">Share links ↗</button><button id="copy">Copy links</button></div>
-<p id="msg" role="status">One direct file at a time. Share up to 10 links together.</p>
-</section>
-<p class="sample">Want to try it first? <button id="demo">Save a sample sound ↓</button></p>
-<section id="help"><h2>How it works</h2>
-<details open><summary>Which links can I save?</summary><p>Use a direct HTTPS link to an audio or video file up to 64 MB. The host must allow browser access. Use only content you own or have permission to save.</p></details>
-<details><summary>Using FlowSave on Android</summary><p>For a social video page or multiple links, paste one link per line. Tap Share links and select FlowSave if it’s installed. You can also copy and paste the links into the app. Format selection and conversion run in the Android app.</p></details>
-<details><summary>Where do my links go?</summary><p>This page processes links in your browser. Saving contacts the source host directly. Sharing sends the links to the app you choose. The sample sound is generated on your device.</p></details>
-</section></main>
-<footer>FlowSave &nbsp; / &nbsp; <a href="https://github.com/bjendermisra-ops/mera-chatgpt-love" rel="noreferrer">Android project ↗</a></footer></body></html>
+<link rel="stylesheet" href="/style.css"><script src="/placements.js" defer></script>
+<link rel="stylesheet" href="/guide.css"></head><body>
+<header><a href="/"><strong><span>↳</span> FlowSave</strong></a><a href="/save.html">Web tool ↗</a></header><main><section class="hero"><div><small>● &nbsp; MEDIA GUIDE</small><h1>Save your<br><em>media.</em></h1></div><canvas width="620" height="480" aria-hidden="true"></canvas></section><script src="/mesh.js" defer></script>
+<section class="tool" id="choice" hidden><strong>Allow ads on FlowSave?</strong>
+<p>Monetag and its partners may use cookies, your IP address and device information to serve and measure ads. You can use FlowSave either way and change your choice below. <a href="https://monetag.com/privacy/" target="_blank" rel="noopener noreferrer">Monetag privacy policy ↗</a></p>
+<div class="actions"><button id="deny">No thanks</button><button id="accept">Allow ads</button></div></section><a class="primary" href="/save.html">Open the media tool ↗</a>
+<p>Save a direct audio or video file in your browser, or send up to 10 links to FlowSave on Android.</p>
+<section class="guide"><small>01 &nbsp; / &nbsp; VIDEO</small><h2>Pick a video size</h2>
+<p>Choose MP4 for video with audio. Start with 720p for everyday playback. Choose 480p to use less space or 1080p for more detail when available.</p>
+<details><summary>What about vertical clips?</summary><p>The shorter side sets the quality label. A 720 × 1280 portrait video appears as 720p.</p></details></section>
+<section class="guide"><small>02 &nbsp; / &nbsp; AUDIO</small><h2>Keep just the audio</h2><p>Select Classic MP3 in the Android app for broad compatibility. Choose M4A if your player supports it. Wait for processing to finish before opening the file.</p></section>
+<section class="guide"><small>03 &nbsp; / &nbsp; STORAGE</small><h2>After your download</h2><p>Check the transfer result before leaving the app. If you picked a custom folder, the file will be there.</p><a class="secondary" href="/saved.html">Find saved files →</a></section>
+<p>Only save media you own or have permission to download. The media input page does not load ad tags.</p></main><footer><button id="settings" hidden>Ad preferences</button><a href="https://github.com/bjendermisra-ops/mera-chatgpt-love" rel="noreferrer">Android project ↗</a></footer></body></html>

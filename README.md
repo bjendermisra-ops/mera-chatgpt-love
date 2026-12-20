@@ -1,6 +1,12 @@
-# FlowSave One 2.0
+# FlowSave Hybrid 2.2
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
+
+## Web companion and ads
+
+The production origin is https://flowsave-web-gilt.vercel.app and Vercel publishes only the web folder. The input tool lives at /save.html and runs without ad scripts. Open Formats & media guide in the Android app to visit the homepage (In-Page Push 12531434). After a successful save, Find saved files opens /saved.html (Vignette 12531435). These are user-initiated guide pages, with no automatic opens on download or background reloads. Ad preferences are local to the browser or WebView. No test placements ship in this project.
+
+Ad delivery depends on the network, approval, consent, third-party cookie settings and inventory. Confirm eligibility of WebView traffic with the network before commercial distribution. Test with blocked third-party requests during development. Never generate artificial impressions or clicks. To roll back both placements, revert the web changes or remove the placements.js script references and hide the consent UI.
 
 ## Interface
 
@@ -22,13 +28,13 @@ A host test with a vertical Short returned six sizes through 720 x 1280. The sou
 
 ## Single Sketchware project
 
-Import FlowSave-One-2.0.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+Import FlowSave-Hybrid-2.2.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
 
-Tap Try a sample link, Two links, Choose quality, Best available and Download. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select Classic MP3 for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
+Paste an authorized direct media link and tap Download Now. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select Classic MP3 for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
 
-To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-One-2.0.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Hybrid-2.2.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
 
-The 2.0 archive was unpacked, compiled in a minimal launcher harness (43 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
+The 2.2 archive was unpacked, compiled in a minimal launcher harness (48 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
 
 ## Previous 1.4 companion edition
 
@@ -87,7 +93,7 @@ The bundled yt-dlp 2026.12.12 script was run on a Linux host with system CA cert
 
 Run `bash tools/smoke.sh src/main/res/raw/ytdlp` to repeat the host media checks. For the Java tests compile Links.java and tools/LinksTest.java in the same class directory and run com.my.newproject59.LinksTest with assertions enabled.
 
-Recheck on the target phone before relying on any source. No public service was deployed.
+Recheck on the target phone before relying on any source. The web companion is a static site. It does not operate a media proxy.
 
 ## Dependencies
 
