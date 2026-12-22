@@ -35,6 +35,7 @@ final class WebMedia {
     static HttpsURLConnection get(String url)throws Exception{
         URI u=new URI(url);
         for(int i=0;i<4;i++){
+            if(SocialPost.login(u))throw new IOException("Facebook login required");
             if(!allowed(u))throw new IOException("Invalid media URL");
             for(InetAddress addr:InetAddress.getAllByName(u.getHost())){
                 if(addr.isSiteLocalAddress()||addr.isLoopbackAddress()||addr.isAnyLocalAddress()||addr.isMulticastAddress()
@@ -128,6 +129,8 @@ final class WebMedia {
     }
     static LinkedHashMap<String,String> inspect(String link)throws Exception{
         LinkedHashMap<String,String> out=new LinkedHashMap<String,String>();
+        String community=SocialPost.youtube(link);
+        if(community!=null)return SocialPost.load(community);
         String post=InstagramPost.code(link);
         if(post!=null){
             try{
@@ -159,6 +162,7 @@ final class WebMedia {
                     byte[] b=new byte[HTML];int n,p=0;
                     while(p<b.length&&(n=in.read(b,p,b.length-p))>0)p+=n;
                     String html=new String(b,0,p,"UTF-8");
+                    if(SocialPost.fbPost(link)&&html.contains("id=\"login_form\"")&&!html.contains("og:image"))throw new IOException("Facebook login required");
                     parse(html,c.getURL().toURI(),out);structured(html,c.getURL().toURI(),out);
                 }
             }

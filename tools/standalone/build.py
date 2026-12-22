@@ -15,7 +15,7 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.2',sc_ver_code='18')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.3',sc_ver_code='19')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -96,7 +96,7 @@ s=s.replace('java.net.URI.create(link).getHost()', '(link.startsWith("content://
 s=s.replace('item.put("uri",uri.toString())','item.put("hash",mediaKey).put("uri",uri.toString())')
 s=s.replace('format=selection==7?', 'format=selection==8?"Media":selection==7?')
 
-for cls in ['StatusSource','InstagramPost']:add(cls,Path(__file__).with_name(cls+'.java').read_text())
+for cls in ['StatusSource','InstagramPost','SocialPost']:add(cls,Path(__file__).with_name(cls+'.java').read_text())
 add('WebMedia',Path(__file__).with_name('WebMedia.java').read_text())
 add('MediaHub',Path(__file__).with_name('MediaHub.java').read_text())
 s=s.replace('    private String mediaKey=', Path(__file__).with_name('recovery.inc').read_text()+'    private String mediaKey=')
@@ -112,6 +112,17 @@ s=s.replace('if(!tree.isEmpty()){remember','if(cancelled)throw new IOException()
 s=s.replace('long copied=0;', 'if(cancelled)throw new IOException();long copied=0;')
 s=s.replace('if(uri==null)throw new IOException();','if(uri==null)throw new IOException("Folder unavailable");')
 
+s=s.replace('count=total=0;retry=null;', 'count=total=0;retry=null;hasSaved=false;failedSource=null;failureReason="";')
+s=s.replace('failed.add(link);report+=prefix', """String reason=Links.failure(e);
+                        if(!cancelled){
+                            if(failureReason.isEmpty())failureReason=reason;
+                            if(!importing&&failedSource==null&&link.startsWith("https://"))failedSource=link;
+                            if(Links.retryable(reason))failed.add(link);
+                        }
+                        report+=prefix""")
+s=s.replace('saved++;count=saved;', 'saved++;count=saved;hasSaved=true;')
+s=s.replace('summary=(cancelled?', 'summary=saved==0?(cancelled?"Download stopped":"Download failed"):(cancelled?')
+s=s.replace('summary="Cannot start · "+Links.failure(e);','failureReason=Links.failure(e);report=failureReason;summary="Cannot start";')
 add('Transfer',s)
 files[assets+'media.pyz']=(root/'src/main/res/raw/ytdlp').read_bytes()
 pins={'library':'579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef','ffmpeg':'0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'}
@@ -128,5 +139,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Studio-4.2'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-4.3'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

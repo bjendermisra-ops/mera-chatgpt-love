@@ -175,28 +175,41 @@ final class MediaHub {
         field.setHint("Paste an HTTPS link");field.setText(link);field.setMaxLines(3);field.setTextSize(15);
         field.setBackground(h.box(h.card,18));field.setPadding(h.dp(15),h.dp(15),h.dp(15),h.dp(15));h.add(h.stack,field,18);
         action("Find media",true,new Runnable(){public void run(){inspect(field.getText().toString());}});
-        if(!link.isEmpty())h.option("Audio & video formats","Open the regular download sheet",new Runnable(){public void run(){String s=link;h.tab=0;h.page(0);h.input.setText(s);h.reviewFormats(s);}});
+        if(SocialPost.gallery(link))h.option("Open "+SocialPost.name(link),"View the original post",new Runnable(){public void run(){h.launch(link);}});
+        if(!link.isEmpty()&&SocialPost.youtube(link)==null)h.option("Audio & video formats","Open the regular download sheet",new Runnable(){public void run(){String s=link;h.tab=0;h.page(0);h.input.setText(s);h.reviewFormats(s);}});
         if(!found.isEmpty()){
-            if(InstagramPost.code(link)!=null&&found.size()==1)hint("Only a public preview is available. This may not be the full post.");
+            if((InstagramPost.code(link)!=null||SocialPost.fbPost(link))&&found.size()==1)hint("Only a public preview is available. This may not be the full post.");
             display(found,false);
         }
         h.option("Status saver","WhatsApp and Business",new Runnable(){public void run(){h.page(3);}});
     }
     void inspect(String raw){
-        try{link=Links.parse(raw).get(0);}catch(Exception e){h.toast("Paste a public HTTPS link");return;}
+        try{
+            if(h.chooseSource(raw,true))return;
+            link=Links.parse(raw).get(0);
+        }catch(Exception e){h.toast("Paste a public HTTPS link");return;}
         found=new LinkedHashMap<String,String>();selection.clear();h.page(4);loading=true;
         final int token=generation;
         final String target=link;
-        final TextView state=hint("Checking public media…");
+        final TextView state=hint(SocialPost.youtube(target)!=null?"Finding photos in this YouTube post…":SocialPost.fbPost(target)?"Checking public access to this Facebook post…":"Checking public media…");
         job=work.submit(new Runnable(){public void run(){
             try{
                 final LinkedHashMap<String,String> results=WebMedia.inspect(target);
                 a.runOnUiThread(new Runnable(){public void run(){
                     if(!current(token))return;
-                    loading=false;if(results.isEmpty()){state.setText("No public files found. Try a direct image link or the audio & video option.");return;}
+                    loading=false;if(results.isEmpty()){state.setText(SocialPost.youtube(target)!=null?"No public photos were available. Open YouTube to check the post.":SocialPost.fbPost(target)?"No public media was returned. Open Facebook to check access.":"No public files found. Try a direct image link or the audio & video option.");return;}
                     found=results;h.page(4);
                 }});
-            }catch(Exception e){a.runOnUiThread(new Runnable(){public void run(){if(current(token)){loading=false;state.setText("Unable to read this source. Check the link or use audio & video formats.");}}});}
+            }catch(Exception e){
+                final String reason=Links.failure(e);
+                a.runOnUiThread(new Runnable(){public void run(){if(current(token)){
+                    loading=false;
+                    state.setText(SocialPost.fbPost(target)&&(reason.contains("login")||reason.contains("403"))?
+                        "Facebook requires access for this post. FlowSave cannot use your browser login. Open Facebook to view it.":reason);
+                    state.setTextColor(h.white);state.setBackground(h.box(h.card,14));state.setPadding(h.dp(14),h.dp(14),h.dp(14),h.dp(14));
+                    h.stack.removeView(state);h.stack.addView(state,4);
+                }}});
+            }
         }});
     }
     void display(final LinkedHashMap<String,String> items,boolean local){

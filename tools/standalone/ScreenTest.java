@@ -100,4 +100,40 @@ public class ScreenTest {
    for(int k=0;k<5;k++)assertTrue(a.home.nav.getChildAt(k).getWidth()>0);
   }
  }
+ @Test public void mixedPosts(){
+  String input="https://www.facebook.com/share/p/18uF9e9mHa/\nhttps://youtube.com/post/UgkxKo0zKowqBKWrSFJcaBSqfljWmm09fASE";
+  a.home.review(input);
+  android.app.AlertDialog picker=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+  assertTrue(picker.isShowing());assertEquals(2,picker.getListView().getCount());assertNull(a.home.sheet);
+  picker.dismiss();
+ }
+ @Test public void failureNotice(){
+  Transfer svc=Robolectric.buildService(Transfer.class).create().get();
+  Transfer.failureReason="Restricted or login required";Transfer.cancelled=false;
+  android.app.Notification note=svc.note("Download failed",false);
+  assertEquals(Transfer.failureReason,note.extras.getCharSequence(android.app.Notification.EXTRA_TEXT));
+  assertEquals("Download failed",note.extras.getCharSequence(android.app.Notification.EXTRA_TITLE));
+ }
+ @Test public void failureDialog(){
+  Transfer.hasSaved=false;Transfer.retry=null;Transfer.message="Download failed";
+  Transfer.report="Restricted or login required";Transfer.failedSource="https://www.facebook.com/share/p/18uF9e9mHa/";
+  a.home.watch.run();a.home.cancel.performClick();
+  android.app.AlertDialog dlg=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+  assertEquals("Open source",dlg.getButton(-1).getText().toString());
+  assertNotEquals(View.VISIBLE,dlg.getButton(-3).getVisibility());dlg.dismiss();
+ }
+ @Test public void communityView(){
+  a.home.hub.link="https://youtube.com/post/UgkxKo0zKowqBKWrSFJcaBSqfljWmm09fASE";
+  a.home.page(4);assertNotNull(find(a.home.stack,"Open YouTube"));assertNull(find(a.home.stack,"Audio & video formats"));
+ }
+ @Test public void socialLinkRules(){
+  assertTrue(SocialPost.fbPost("https://www.facebook.com/share/p/18uF9e9mHa/"));
+  assertTrue(SocialPost.login(java.net.URI.create("https://m.facebook.com/login/?next=home")));
+  assertFalse(SocialPost.fbPost("https://www.facebook.com/share/r/123456/"));
+  assertFalse(SocialPost.fbPost("https://anotherfacebook.com/share/p/1234/"));
+  assertFalse(Links.retryable(Links.failure(new java.io.IOException("Facebook login required"))));
+  assertFalse(Links.retryable(Links.failure(new java.io.IOException("HTTP 403"))));
+  assertTrue(Links.retryable(Links.failure(new java.net.SocketTimeoutException())));
+  assertNull(SocialPost.youtube("https://youtube.com/shorts/Nkmwkje7z50"));
+ }
 }

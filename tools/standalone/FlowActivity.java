@@ -288,7 +288,13 @@ public class FlowActivity extends Activity {
             if(!quick&&!v.toLowerCase(Locale.ROOT).contains("https://")){
                 launch("https://"+(tab==2?"music.youtube.com/search?q=":"www.youtube.com/results?search_query=")+Uri.encode(v));return;
             }
-            try{String batch=android.text.TextUtils.join("\n",Links.parse(v));if(quick&&batch.indexOf(10)<0&&Uri.parse(batch).getPath().contains("/p/")&&Uri.parse(batch).getHost().matches("(?i)(.*[.])?instagram[.]com"))hub.inspect(batch);else if(quick)begin(batch,tab==2?(mode==4||mode==5?mode:7):mode,0);else review(batch);}
+            try{
+                String batch=android.text.TextUtils.join("\n",Links.parse(v));
+                if(chooseSource(batch,false))return;
+                if(SocialPost.gallery(batch))hub.inspect(batch);
+                else if(quick)begin(batch,tab==2?(mode==4||mode==5?mode:7):mode,0);
+                else review(batch);
+            }
             catch(Exception e){toast("Check your HTTPS links (up to 10).");}
         }
         String[] formats(){return new String[]{"Best available","Up to 1080p","Up to 720p","Up to 480p","MP3 · High quality","M4A","MP4","MP3 · Fast 160 kbps"};}
@@ -342,7 +348,12 @@ public class FlowActivity extends Activity {
                                     }catch(Exception e){toast("Open the app and try again");}
                                 }
                             });
-                            results.setPositiveButton(tr("Library","लाइब्रेरी"),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){page(1);}}).setNegativeButton(android.R.string.cancel,null).show();
+                            if(Transfer.hasSaved)results.setPositiveButton(tr("Library","लाइब्रेरी"),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){page(1);}});
+                            else if(Transfer.failedSource!=null){
+                                final String original=Transfer.failedSource;
+                                results.setPositiveButton("Open source",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){launch(original);}});
+                            }
+                            results.setNegativeButton("Close",null).show();
                         }});
                     }
                 }
@@ -476,7 +487,8 @@ public class FlowActivity extends Activity {
             option("Language / भाषा",hi?"हिन्दी":"English",new Runnable(){public void run(){prefs.edit().putBoolean("hi",!hi).apply();a.recreate();}});
             option(tr("Notifications","सूचनाएँ"),"Android",new Runnable(){public void run(){try{a.startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE",a.getPackageName()));}catch(Exception e){toast("Open Android settings");}}});
             option(tr("Formats & media guide","फ़ॉर्मेट गाइड"),"FlowSave",new Runnable(){public void run(){showGuide(false);}});
-            label(stack,"FlowSave   /   3.0",13,muted,14);
+            try{label(stack,"FlowSave   /   "+a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName,13,muted,14);}
+            catch(Exception ignored){label(stack,"FlowSave",13,muted,14);}
         }
         void radio(RadioGroup g,int id,String title,boolean selected){
             RadioButton b=new RadioButton(a);b.setId(id);b.setText(title);b.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));b.setTextColor(white);b.setTextSize(15);b.setMinHeight(dp(47));g.addView(b,-1,-2);if(selected)g.check(id);
@@ -513,7 +525,27 @@ public class FlowActivity extends Activity {
                 pending=SystemClock.elapsedRealtime()+5000;tab=0;page(0);watch.run();notifications();
             }catch(Exception e){toast("Unable to start save");}
         }
+        boolean chooseSource(final String batch,final boolean toolsOnly){
+            final java.util.ArrayList<String> list=Links.parse(batch);
+            if(list.size()<2)return false;
+            boolean choose=toolsOnly;
+            String[] labels=new String[list.size()];
+            for(int i=0;i<list.size();i++){
+                String item=list.get(i);
+                if(SocialPost.gallery(item))choose=true;
+                labels[i]=(i+1)+"   "+(SocialPost.gallery(item)?SocialPost.name(item)+" post":Uri.parse(item).getHost());
+            }
+            if(!choose)return false;
+            alert().setTitle("Choose a link to preview").setItems(labels,new DialogInterface.OnClickListener(){
+                public void onClick(DialogInterface dialog,int index){
+                    if(toolsOnly)hub.inspect(list.get(index));else review(list.get(index));
+                }
+            }).setNegativeButton(android.R.string.cancel,null).show();
+            return true;
+        }
         void review(final String batch){
+            if(chooseSource(batch,false))return;
+            if(SocialPost.gallery(batch)){hub.inspect(batch);return;}
             if(batch.indexOf('\n')<0){
                 String host=Uri.parse(batch).getHost();
                 if(WebMedia.image(batch)||host!=null&&(host.matches("(?i)(.*[.])?instagram[.]com")&&Uri.parse(batch).getPath().contains("/p/")||host.matches("(?i)(.*[.])?(pinterest[.]com|pin[.]it)"))){

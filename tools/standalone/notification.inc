@@ -1,3 +1,5 @@
+    static volatile String failureReason="",failedSource;
+    static volatile boolean hasSaved;
     private String format, savedName;
     private long savedBytes;
     private int count,total;
@@ -9,9 +11,9 @@
         PendingIntent open=PendingIntent.getActivity(this,running?201:202,screen,flags);
         String title=running?text:cancelled?"Download stopped":!success?"Download failed":
             count<total?count+" of "+total+" saved":count==1?"Download complete":count+" downloads complete";
-        String body=running?details:success&&total==1?savedName.replace('_',' '):text;
+        String body=running?details:!cancelled&&!success&&!failureReason.isEmpty()?failureReason:success&&total==1?savedName.replace('_',' '):text;
         String extra=running?source:success&&total==1?android.text.format.Formatter.formatFileSize(this,savedBytes)
-            +"  ·  "+(tree.isEmpty()?"Downloads / FlowSave":"Selected folder"):success?"View saved files":"Check the link and try again";
+            +"  ·  "+(tree.isEmpty()?"Downloads / FlowSave":"Selected folder"):success?"View saved files":cancelled?"Transfer cancelled":"Tap to view details";
         Notification.Builder b=new Notification.Builder(this,"files").setContentTitle(title)
             .setCategory(running?Notification.CATEGORY_PROGRESS:success?Notification.CATEGORY_STATUS:Notification.CATEGORY_ERROR)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setColor(success&&!running?0xff008566:0xffb87900)

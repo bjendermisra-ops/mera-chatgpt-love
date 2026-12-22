@@ -9,8 +9,8 @@
                     v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
                 }
             });
-            final TextView close=inside(screen,15,mint);
-            close.setMinHeight(dp(48));close.setGravity(Gravity.CENTER);close.setText("Close    /    FlowSave guide");
+            final TextView close=inside(screen,16,0xffffd137);close.setBackgroundColor(0xff101611);
+            close.setMinHeight(dp(48));close.setGravity(Gravity.CENTER);close.setText(tr("‹   Close guide","‹   गाइड बंद करें"));dialog.setOnKeyListener(new DialogInterface.OnKeyListener(){public boolean onKey(DialogInterface d,int key,KeyEvent e){if(key==KeyEvent.KEYCODE_BACK&&e.getAction()==KeyEvent.ACTION_UP){dialog.dismiss();return true;}return false;}});
             close.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();}});
             final ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
             bar.setIndeterminate(true);screen.addView(bar,-1,dp(5));

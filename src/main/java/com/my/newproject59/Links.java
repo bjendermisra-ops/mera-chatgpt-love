@@ -23,6 +23,11 @@ final class Links {
         if(found.isEmpty())throw new IllegalArgumentException("Paste a public HTTPS link.");
         return new ArrayList<>(found);
     }
+    static boolean retryable(String reason){
+        return !(reason.contains("login")||reason.contains("403")||reason.contains("404")||
+            reason.contains("429")||reason.contains("Protected")||reason.contains("Unsupported")||
+            reason.contains("Restricted")||reason.contains("certificate")||reason.contains("too large"));
+    }
     static String failure(Exception e){
         String s=String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
         if(s.contains("403"))return "Source refused access (403)";
@@ -31,11 +36,13 @@ final class Links {
         if(s.contains("login")||s.contains("logged-in")||s.contains("sign in")||s.contains("private"))return "Restricted or login required";
         if(s.contains("drm"))return "Protected media";
         if(s.contains("unsupported url"))return "Unsupported link";
-        if(s.contains("timed out"))return "Connection timed out";
+        if(e instanceof java.net.UnknownHostException||s.contains("name resolution")||s.contains("unable to resolve host"))return "Cannot reach the source. Check your connection.";
+        if(e instanceof java.net.SocketTimeoutException||s.contains("timed out"))return "Connection timed out";
         if(s.contains("format is not available"))return "Try Best available";
         if(s.contains("certificate"))return "Certificate check failed";
         if(s.contains("no space"))return "Storage full";
         if(e instanceof java.io.IOException)return "Check storage or file format";
-        return "Could not process this source";
+        if(s.contains("extract")||s.contains("no video"))return "No supported stream found. Check the original post.";
+        return "Media unavailable. Check the source link or try another format.";
     }
 }
