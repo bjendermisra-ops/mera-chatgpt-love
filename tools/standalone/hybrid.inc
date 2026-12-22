@@ -65,5 +65,5 @@
         }
         Dialog guide;
         void showGuide(boolean saved){
-            try{openGuide(saved);}catch(Exception ex){info.setText("Update Android System WebView to open the guide.");}
+            try{openGuide(saved);}catch(Exception ex){toast("Update Android System WebView to open the guide.");}
         }

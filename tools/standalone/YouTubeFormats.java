@@ -36,7 +36,7 @@ final class YouTubeFormats {
         return "bv"+filter+"+ba[ext=m4a]/bv"+filter+"+ba/b"+filter;
     }
     static void apply(MediaRuntime.Request req,int mode,int exact){
-        req.addOption("--concurrent-fragments","4");
+
         req.addOption("-f",selector(mode,exact));
         if(mode==4||mode==5){
             req.addOption("-x").addOption("--audio-format",mode==4?"mp3":"m4a");

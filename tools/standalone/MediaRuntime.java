@@ -19,6 +19,8 @@ final class MediaRuntime {
     }
     private MediaRuntime(Context c) throws Exception {
         context=c;
+        File[] previous=c.getCacheDir().listFiles();
+        if(previous!=null)for(File f:previous)if(f.getName().startsWith("review-")&&f.getName().endsWith(".json"))f.delete();
         bin=new File(c.getApplicationInfo().nativeLibraryDir);
         root=new File(c.getNoBackupFilesDir(),"media-v15");
         for(String name:new String[]{"libpython.so","libffmpeg.so","libffprobe.so","libqjs.so"})
@@ -87,18 +89,53 @@ final class MediaRuntime {
             if(stopped)run();
         }
     }
-    String probe(Scan req)throws Exception{
-        req.addOption("--no-playlist","--playlist-items","1","--simulate","--no-update","--socket-timeout","10","--retries","0",
-            "--extractor-retries","0","--print","FLOW:%(formats.:.{height,width,vcodec,ext,has_drm})j");
-        return run(req,null);
+    private volatile String lastLink,metadata;
+    private volatile long expires;
+    private boolean valid(String url){
+        return metadata!=null&&url.equals(lastLink)&&android.os.SystemClock.elapsedRealtime()<expires;
+    }
+    synchronized String probe(Scan req)throws Exception{
+        if(valid(req.url))return metadata;
+        req.addOption("--no-playlist","--playlist-items","1","--dump-json","--no-update","--socket-timeout","10","--retries","0","--extractor-retries","0");
+        String json=execute(req,null,null);
+        if(!req.stopped&&json.length()>2&&json.length()<3000000){
+            org.json.JSONObject data=new org.json.JSONObject(json);
+            if(data.optJSONArray("formats")!=null&&!data.optBoolean("is_live",false)&&"video".equals(data.optString("_type","video"))){
+                metadata=json;lastLink=req.url;expires=android.os.SystemClock.elapsedRealtime()+90000;
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable(){
+                    public void run(){if(android.os.SystemClock.elapsedRealtime()>=expires){metadata=null;lastLink=null;}}
+                },91000);
+            }
+        }
+        return json;
     }
     synchronized String run(Request request,Listener listener)throws Exception{
+        android.content.SharedPreferences prefs=context.getSharedPreferences("save",0);
+        int cap=prefs.getInt("rate",0);
+        if(cap>0)request.addOption("--limit-rate",cap+"K");
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService("connectivity");
+        int workers=prefs.getInt(cm.isActiveNetworkMetered()?"mobile":"wifi",cm.isActiveNetworkMetered()?2:4);
+        request.addOption("--concurrent-fragments",String.valueOf(Math.max(1,Math.min(6,workers))));
+        if(!valid(request.url))return execute(request,listener,null);
+        File f=File.createTempFile("review-",".json",context.getCacheDir());
+        try{
+            String json=metadata;
+            if(json==null)return execute(request,listener,null);
+            metadata=null;lastLink=null;
+            try(OutputStream os=new FileOutputStream(f)){os.write(json.getBytes("UTF-8"));}
+            listener.update("Opening selected format",-1,"Using recently checked media details");
+            return execute(request,listener,f);
+        }finally{f.delete();}
+    }
+    private String execute(Request request,Listener listener,File snapshot)throws Exception{
         boolean scan=listener==null;
         String result="";
         List<String> args=new ArrayList<String>();
         Collections.addAll(args,bin+"/libpython.so",root+"/media.pyz","--ignore-config","--no-cache-dir","--newline",
             "--js-runtimes","quickjs:"+bin+"/libqjs.so","--ffmpeg-location",bin+"/libffmpeg.so");
-        args.addAll(request.args);args.add("--");args.add(request.url);
+        args.addAll(request.args);
+        if(snapshot==null){args.add("--");args.add(request.url);}
+        else{args.add("--load-info-json");args.add(snapshot.getAbsolutePath());}
         ProcessBuilder builder=new ProcessBuilder(args).redirectErrorStream(true);
         Map<String,String> env=builder.environment();
         env.put("LD_LIBRARY_PATH",root+"/python/usr/lib:"+root+"/ffmpeg/usr/lib");
@@ -117,9 +154,9 @@ final class MediaRuntime {
             String line;
             while((line=lines.readLine())!=null){
                 if(Transfer.cancelled)throw new InterruptedException();
-                if(scan&&line.startsWith("FLOW:"))result=line.substring(5);
+                if(scan&&line.startsWith("{")&&line.endsWith("}")&&line.length()<3000000)result=line;
                 if(!scan)event(line,listener);
-                if(line.contains("ERROR:"))error=line;
+                if(line.startsWith("ERROR:"))error=line;
             }
             if(p.waitFor()!=0)throw new Exception(error);
             return result;

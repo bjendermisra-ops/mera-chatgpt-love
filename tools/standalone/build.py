@@ -12,13 +12,13 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='2.2',sc_ver_code='13')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='3.0',sc_ver_code='14')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
 files['data/logic']=crypt('@MainActivity.java_onCreate_initializeLogic\n'+json.dumps(block)+'\n\n')
 manifest='data/Injection/androidmanifest/'
-attrs=[dict(name='_application_permissions',value='android:name="android.permission.'+n+'"') for n in ['INTERNET','POST_NOTIFICATIONS','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC']]
+attrs=[dict(name='_application_permissions',value='android:name="android.permission.'+n+'"') for n in ['INTERNET','ACCESS_NETWORK_STATE','POST_NOTIFICATIONS','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC']]
 attrs.append(dict(name='_application_attrs',value='android:extractNativeLibs="true"'))
 files[manifest+'attributes.json']=json.dumps(attrs).encode()
 files[manifest+'app_components.txt']=b'''<activity android:name="com.my.newproject59.FlowActivity" android:theme="@android:style/Theme.Material.NoActionBar" android:windowSoftInputMode="adjustResize" android:exported="true">
@@ -30,27 +30,9 @@ def add(name,s):
 add('YouTubeFormats',Path(__file__).with_name('YouTubeFormats.java').read_text())
 add('MediaRuntime',Path(__file__).with_name('MediaRuntime.java').read_text())
 add('Links',(src/'Links.java').read_text().replace('if(s.contains("403"))','if(s.contains("output mismatch"))return "Requested tracks or resolution missing. Try another format.";\n        if(s.contains("403"))').replace('String s=String.valueOf','if("Missing ARM64 runtime".equals(e.getMessage()))return "ARM64 libraries unavailable. Check device and native packaging.";\n        String s=String.valueOf'))
-s=(src/'MainActivity.java').read_text().replace('MainActivity','FlowActivity')
-s=s.replace('(dialog,which)->((FlowActivity)a).selectTree()', 'new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){((FlowActivity)a).selectTree();}}')
-s=s.replace('(dialog,which)->destination("")','new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){destination("");}}')
-s=s.replace('v->pick()', 'new View.OnClickListener(){public void onClick(View v){pick();}}')
-s=s.replace('if(Transfer.busy){info.setText("Wait for the current download.");return;}', '''if(android.os.Build.VERSION.SDK_INT<29){info.setText("Android 10 or newer required.");return;}
-            if(Transfer.busy){info.setText("Wait for the current download.");return;}''')
-s=s.replace('        void review(final String batch', '        int exactHeight;\n        void review(final String batch')
-s=s.replace('            final android.app.Dialog sheet=', '            exactHeight=0;\n            final android.app.Dialog sheet=')
-s=s.replace('                    mode=group.getCheckedRadioButtonId()-100;', """                    int selected=group.getCheckedRadioButtonId();
-                    exactHeight=selected>=10000?selected-10000:0;
-                    mode=exactHeight>0?6:selected-100;""")
-s=s.replace('            final String path=android.net.Uri.parse(link).getPath();', Path(__file__).with_name('quality.inc').read_text()+'            final String path=android.net.Uri.parse(link).getPath();')
-s=s.replace('.putExtra("mode",mode)', '.putExtra("mode",mode).putExtra("exactHeight",exactHeight)')
-from dashboard import home, service
-from dashboard import theme
-s=theme(home(s))
-s=s.replace('        void show(){',Path(__file__).with_name('hybrid.inc').read_text()+'        void show(){')
-s=s[:s.index('            TextView samples=action')]+'''            action("Formats & media guide",0xff0d2021).setOnClickListener(new View.OnClickListener(){public void onClick(View v){showGuide(false);}});
-'''+s[s.index('            label("Use only media'):]
-s=s.replace('    static class Home {','    protected void onDestroy(){if(home!=null&&home.guide!=null)home.guide.dismiss();super.onDestroy();}\n    static class Home {')
-assert 'showGuide(false)' in s and 'void openGuide(' in s and 'onDestroy()' in s
+from dashboard import service
+s=Path(__file__).with_name('FlowActivity.java').read_text()
+s=s.replace('        // GUIDE',Path(__file__).with_name('hybrid.inc').read_text())
 add('FlowActivity',s)
 s=(src/'Transfer.java').read_text().replace('MainActivity','FlowActivity')
 s=re.sub('import com.yausername.*?;','',s)
@@ -74,6 +56,10 @@ s=s.replace('    private String tree=', '    private int exactHeight;\n    priva
 s=s.replace('        tree=intent.getStringExtra', '        exactHeight=intent.getIntExtra("exactHeight",0);\n        tree=intent.getStringExtra')
 s=s.replace('        if(mode==6) req', '        if(YouTubeFormats.matches(link))YouTubeFormats.apply(req,mode,exactHeight);\n        else if(mode==6) req')
 s=s.replace('        message="Saving file',Path(__file__).with_name('verify.inc').read_text()+'        message="Saving file')
+s=s.replace('if(!tree.isEmpty())return;','if(!tree.isEmpty()){remember(f,uri);return;}')
+s=s.replace('if(cr.update(uri,values,null,null)!=1)throw new IOException();','if(cr.update(uri,values,null,null)!=1)throw new IOException();remember(f,uri);')
+s=s.replace('    void publish(File f)',Path(__file__).with_name('history.inc').read_text()+'    void publish(File f)')
+s=s.replace('String link=urls.get(i);','String link=urls.get(i);')
 add('Transfer',service(s))
 files[assets+'media.pyz']=(root/'src/main/res/raw/ytdlp').read_bytes()
 pins={'library':'579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef','ffmpeg':'0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'}
@@ -90,5 +76,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Hybrid-2.2.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-3.0.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)
