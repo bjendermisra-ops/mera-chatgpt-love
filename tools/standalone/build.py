@@ -15,7 +15,7 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.0',sc_ver_code='16')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.1',sc_ver_code='17')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -23,6 +23,8 @@ files['data/logic']=crypt('@MainActivity.java_onCreate_initializeLogic\n'+json.d
 manifest='data/Injection/androidmanifest/'
 attrs=[dict(name='_application_permissions',value='android:name="android.permission.'+n+'"') for n in ['INTERNET','ACCESS_NETWORK_STATE','POST_NOTIFICATIONS','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC']]
 attrs.append(dict(name='_application_attrs',value='android:extractNativeLibs="true"'))
+# Sketchware writes raw permission attributes. Emit a sibling queries element between two permissions.
+attrs[0]['value']+=' /><queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/></queries><uses-permission '+attrs.pop(1)['value']
 files[manifest+'attributes.json']=json.dumps(attrs).encode()
 files[manifest+'app_components.txt']=b'''<activity android:name="com.my.newproject59.FlowActivity" android:theme="@android:style/Theme.Material.NoActionBar" android:windowSoftInputMode="adjustResize" android:exported="true">
 <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter></activity>
@@ -94,6 +96,7 @@ s=s.replace('java.net.URI.create(link).getHost()', '(link.startsWith("content://
 s=s.replace('item.put("uri",uri.toString())','item.put("hash",mediaKey).put("uri",uri.toString())')
 s=s.replace('format=selection==7?', 'format=selection==8?"Media":selection==7?')
 
+for cls in ['StatusSource','InstagramPost']:add(cls,Path(__file__).with_name(cls+'.java').read_text())
 add('WebMedia',Path(__file__).with_name('WebMedia.java').read_text())
 add('MediaHub',Path(__file__).with_name('MediaHub.java').read_text())
 add('Transfer',s)
@@ -112,5 +115,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Studio-4.0'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-4.1'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

@@ -128,6 +128,14 @@ final class WebMedia {
     }
     static LinkedHashMap<String,String> inspect(String link)throws Exception{
         LinkedHashMap<String,String> out=new LinkedHashMap<String,String>();
+        String post=InstagramPost.code(link);
+        if(post!=null){
+            try{
+                LinkedHashMap<String,String> slides=InstagramPost.load(post);
+                if(!slides.isEmpty())return slides;
+            }catch(Exception ignored){}
+            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+        }
         String id=videoId(link);
         if(id!=null){
             for(String size:new String[]{"maxresdefault","sddefault","hqdefault","mqdefault"}){

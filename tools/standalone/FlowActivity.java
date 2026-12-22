@@ -54,7 +54,7 @@ public class FlowActivity extends Activity {
     public void onBackPressed(){
         if(home.page!=0||home.tab!=0){home.tab=0;home.page(0);}else super.onBackPressed();
     }
-    protected void onResume(){super.onResume();if(home!=null)home.watch.run();}
+    protected void onResume(){super.onResume();if(home!=null){if(home.page==3&&(home.hub.refresh||home.hub.installed()!=home.hub.lastMask)){home.hub.refresh=false;home.page(3);};home.watch.run();}}
     protected void onPause(){if(home!=null)home.root.removeCallbacks(home.watch);super.onPause();}
     public void onTrimMemory(int level){
         super.onTrimMemory(level);if(home!=null&&level>=10)home.cache.evictAll();

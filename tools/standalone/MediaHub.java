@@ -26,13 +26,35 @@ final class MediaHub {
     boolean current(int token){return token==generation&&!a.isFinishing()&&!a.isDestroyed();}
     TextView hint(String s){return h.label(h.stack,s,14,h.muted,12);}
     void action(String s,boolean primary,Runnable r){h.add(h.stack,h.button(s,primary,r),12);}
+    boolean refresh;int lastMask=-1;
+    int installed(){
+        int mask=0;
+        for(int j=0;j<2;j++)try{
+            android.content.pm.ApplicationInfo info=a.getPackageManager().getApplicationInfo(StatusSource.PKG[j],0);
+            if(info.enabled&&(info.flags&android.content.pm.ApplicationInfo.FLAG_INSTALLED)!=0)mask|=1<<j;
+        }catch(Exception ignored){}
+        return mask;
+    }
+    int owner(String raw){
+        try{
+            Uri u=Uri.parse(raw);
+            if(!"content".equals(u.getScheme())||!DocumentsContract.isTreeUri(u))return -1;
+            return StatusSource.owner(u.getAuthority(),DocumentsContract.getTreeDocumentId(u));
+        }catch(Exception e){return -1;}
+    }
+    String[] folders(){
+        String[] old={h.prefs.getString("statuses0",""),h.prefs.getString("statuses1","")};
+        String[] next=StatusSource.route(old,new int[]{owner(old[0]),owner(old[1])});
+        if(!Arrays.equals(old,next))h.prefs.edit().putString("statuses0",next[0]).putString("statuses1",next[1]).apply();
+        return next;
+    }
     void picker(boolean folder){
         try{
             Intent i=new Intent(folder?Intent.ACTION_OPEN_DOCUMENT_TREE:Intent.ACTION_OPEN_DOCUMENT);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
             if(folder){
-                String app=account==0?"com.whatsapp/WhatsApp":"com.whatsapp.w4b/WhatsApp Business";
-                i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri("com.android.externalstorage.documents","primary:Android/media/"+app+"/Media"));
+                String app=StatusSource.path(account);
+                i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri("com.android.externalstorage.documents","primary:"+app));
             }else{
                 i.setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
                     .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/mp4"});
@@ -51,14 +73,14 @@ final class MediaHub {
                     Uri u=clip==null?data.getData():clip.getItemAt(i).getUri();
                     if(u!=null&&"content".equals(u.getScheme()))files.put(u.toString(),"Selected file "+(i+1));
                 }
-                h.page(3);leave();display(files,true);return;
+                if(files.isEmpty()){h.toast("No readable files");return;}
+                link="";found.clear();h.page(4);h.title("Manual selection");display(files,true);return;
             }
             account=code-51;offset=0;
             Uri u=data.getData();
             if(u==null||!DocumentsContract.isTreeUri(u))throw new IOException();
-            String id=DocumentsContract.getTreeDocumentId(u);
-            if(!id.endsWith("/.Statuses")&&!id.endsWith("/Media")){
-                h.toast("Choose WhatsApp Media or .Statuses");return;
+            if(owner(u.toString())!=account||(installed()&(1<<account))==0){
+                h.toast("Wrong folder. Choose "+StatusSource.NAME[account]+" / Media or .Statuses");h.page(3);return;
             }
             ContentResolver cr=a.getContentResolver();
             cr.takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -71,12 +93,34 @@ final class MediaHub {
     }
     void status(){
         h.title(h.tr("Status saver","स्टेटस सेव करें"));
-        LinearLayout bar=h.row();h.add(h.stack,bar,14);
-        for(int j=0;j<2;j++){
-            final int k=j;h.flex(bar,h.button(j==0?"WhatsApp":"Business",account==j,new Runnable(){public void run(){account=k;filter=offset=0;h.page(3);}}));
+        lastMask=installed();
+        String[] routes=folders();
+        int selected=StatusSource.choose(lastMask,h.prefs.getInt("activeStatus",0));
+        if(selected!=account){offset=filter=0;account=selected;}
+        if(account<0){
+            hint("No enabled WhatsApp app detected in this Android profile.");
+            action("Pick local files",false,new Runnable(){public void run(){picker(false);}});
+            return;
         }
-        hint("Choose "+(account==0?"WhatsApp":"WhatsApp Business")+" / Media or .Statuses. Only accessible files appear here.");
-        final String folder=h.prefs.getString("statuses"+account,"");
+        if(lastMask==3){
+            LinearLayout bar=h.row();h.add(h.stack,bar,14);
+            for(int j=0;j<2;j++){
+                final int k=j;
+                h.flex(bar,h.button(j==0?"WhatsApp":"Business",account==j,new Runnable(){public void run(){
+                    h.prefs.edit().putInt("activeStatus",k).apply();account=k;filter=offset=0;h.page(3);
+                }}));
+            }
+        }else h.label(h.stack,StatusSource.NAME[account],20,h.white,14);
+        final int source=account;
+        final String folder=routes[source];
+        hint(folder.isEmpty()?"Choose "+StatusSource.NAME[source]+" / Media or .Statuses.":"Connected to "+StatusSource.NAME[source]+" · .Statuses");
+        h.option("Open "+StatusSource.NAME[source],"View updates, then return to refresh",new Runnable(){public void run(){
+            try{
+                Intent open=a.getPackageManager().getLaunchIntentForPackage(StatusSource.PKG[source]);
+                if(open==null)throw new IOException();
+                refresh=true;a.startActivity(open);
+            }catch(Exception e){h.toast("App unavailable in this profile");}
+        }});
         action(folder.isEmpty()?"Choose folder":"Change folder",folder.isEmpty(),new Runnable(){public void run(){picker(true);}});
         h.option("Pick files manually","Use this if the status folder is hidden",new Runnable(){public void run(){picker(false);}});
         if(folder.isEmpty())return;
@@ -88,6 +132,7 @@ final class MediaHub {
         final int token=generation,choice=filter;
         job=work.submit(new Runnable(){public void run(){
             try{
+                if(owner(folder)!=source)throw new IOException();
                 Uri u=Uri.parse(folder);String id=DocumentsContract.getTreeDocumentId(u);
                 if(id.endsWith("/Media"))id+="/.Statuses";
                 final LinkedHashMap<String,String> files=new LinkedHashMap<String,String>();
@@ -96,7 +141,7 @@ final class MediaHub {
                     if(c==null)throw new IOException();
                     while(c.moveToNext()&&files.size()<120&&!Thread.currentThread().isInterrupted()){
                         String mime=c.getString(2),name=c.getString(1);
-                        if(mime==null||name==null||name.startsWith("."))continue;
+                        if(!StatusSource.child(id,c.getString(0))||mime==null||name==null||name.startsWith("."))continue;
                         boolean pic=mime.startsWith("image/");
                         if(!pic&&!"video/mp4".equals(mime)||choice==1&&!pic||choice==2&&pic)continue;
                         files.put(DocumentsContract.buildDocumentUriUsingTree(u,c.getString(0)).toString(),(pic?"Image":"Video")+" · "+name);
@@ -118,7 +163,10 @@ final class MediaHub {
         field.setBackground(h.box(h.card,18));field.setPadding(h.dp(15),h.dp(15),h.dp(15),h.dp(15));h.add(h.stack,field,18);
         action("Find media",true,new Runnable(){public void run(){inspect(field.getText().toString());}});
         if(!link.isEmpty())h.option("Audio & video formats","Open the regular download sheet",new Runnable(){public void run(){String s=link;h.tab=0;h.page(0);h.input.setText(s);h.reviewFormats(s);}});
-        if(!found.isEmpty())display(found,false);
+        if(!found.isEmpty()){
+            if(InstagramPost.code(link)!=null&&found.size()==1)hint("Only a public preview is available. This may not be the full post.");
+            display(found,false);
+        }
         h.option("Status saver","WhatsApp and Business",new Runnable(){public void run(){h.page(3);}});
     }
     void inspect(String raw){
@@ -162,7 +210,7 @@ final class MediaHub {
             if(chosen.isEmpty()){h.toast("Select at least one item");return;}
             h.saveMedia(new ArrayList<String>(chosen));
         }});
-        h.label(h.stack,keys.size()+" "+(keys.size()==1?items.get(keys.get(0)).split(" · ")[0]:"items")+" found",19,h.white,18);
+        h.label(h.stack,keys.size()+" "+(keys.size()==1?"item":"items")+" found",19,h.white,18);
         h.add(h.stack,save,12);
         final ArrayList<CheckBox> checks=new ArrayList<CheckBox>();
         if(keys.size()>1)action(keys.size()>20?"Select first 20 / Clear":"Select all / Clear",false,new Runnable(){public void run(){
@@ -180,7 +228,7 @@ final class MediaHub {
             if(local){
                 h.thumbnail(u,photo);
                 h.tap(photo,new Runnable(){public void run(){h.openFile(u,false,false);}});
-            }else if(!"Video".equals(items.get(src))){
+            }else if(!items.get(src).startsWith("Video")){
                 h.images.execute(new Runnable(){public void run(){if(current(token))h.loadArt(src,photo,new MediaRuntime.Scan(src));}});
                 h.tap(photo,new Runnable(){public void run(){ImageView big=new ImageView(a);big.setImageDrawable(photo.getDrawable());big.setAdjustViewBounds(true);h.alert().setView(big).setPositiveButton("Close",null).show();}});
             }
