@@ -164,6 +164,7 @@ final class WebMedia {
                     String html=new String(b,0,p,"UTF-8");
                     if(SocialPost.fbPost(link)&&html.contains("id=\"login_form\"")&&!html.contains("og:image"))throw new IOException("Facebook login required");
                     parse(html,c.getURL().toURI(),out);structured(html,c.getURL().toURI(),out);
+                    if(SocialPost.fbPost(link))SocialPost.facebookPhotos(html,out);
                 }
             }
         }finally{c.disconnect();}

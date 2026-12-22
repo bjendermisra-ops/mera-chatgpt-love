@@ -178,6 +178,7 @@ final class MediaHub {
         if(SocialPost.gallery(link))h.option("Open "+SocialPost.name(link),"View the original post",new Runnable(){public void run(){h.launch(link);}});
         if(!link.isEmpty()&&SocialPost.youtube(link)==null)h.option("Audio & video formats","Open the regular download sheet",new Runnable(){public void run(){String s=link;h.tab=0;h.page(0);h.input.setText(s);h.reviewFormats(s);}});
         if(!found.isEmpty()){
+            if(SocialPost.fbPost(link)&&found.size()>1)hint("Public Facebook previews only. Open Facebook to see whether the album has more photos.");
             if((InstagramPost.code(link)!=null||SocialPost.fbPost(link))&&found.size()==1)hint("Only a public preview is available. This may not be the full post.");
             display(found,false);
         }

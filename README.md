@@ -1,6 +1,14 @@
-# FlowSave Studio 4.3
+# FlowSave Studio 4.4
 
-Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
+Independent Android downloader for media you own or have permission to save. The optional web guide uses consent-based ad placements. Media processing runs on the device. This is an experimental test build.
+
+## Version 4.4
+
+The Android source list now identifies the intended link type. A shortcut opens the site. Availability depends on the link, network and source. The media and saved-file guides use responsive layouts with system dark mode and the existing optional ad settings.
+
+The Community reader decodes mobile escaped strings and checks structured data for a matching post. The Facebook reader groups adjacent public photo previews starting from the post cover. It cannot infer a complete album from a partial page. Host checks found 10 images in each of six YouTube responses for one post and 5 in one Facebook mobile response. Other Facebook responses can require sign-in. Release testing on physical devices is still required.
+
+The bundled brand sprite uses Simple Icons 14.15.0 (https://simpleicons.org, CC0) and the JioSaavn site icon. Trademarks belong to their respective owners.
 
 ## Version 4.3
 

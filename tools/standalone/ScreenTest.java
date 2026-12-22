@@ -19,6 +19,7 @@ public class ScreenTest {
   p.applicationInfo.packageName=pkg;p.applicationInfo.flags|=ApplicationInfo.FLAG_INSTALLED;p.applicationInfo.enabled=true;
   Shadows.shadowOf(a.getPackageManager()).installPackage(p);
  }
+ @Test public void sources(){a.home.tab=3;a.home.page(0);assertEquals(12,a.home.types.length);for(int i=0;i<12;i++){View v=a.home.symbol(i);assertTrue(v instanceof ImageView);assertEquals(a.home.sites[i],v.getContentDescription());assertNotNull(((ImageView)v).getDrawable());}}
  @Test public void nav(){
   for(int i=0;i<5;i++){
    a.home.nav.getChildAt(i).performClick();assertEquals(new int[]{0,3,1,4,2}[i],a.home.page);

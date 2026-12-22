@@ -245,25 +245,35 @@ public class FlowActivity extends Activity {
             if(tab==0){
                 label(stack,tr("Shortcuts","शॉर्टकट"),19,white,22);
                 LinearLayout icons=row();add(stack,icons,12);
-                for(int i:new int[]{0,1,2,3}){final int n=i;LinearLayout item=col();item.setGravity(Gravity.CENTER);item.addView(symbol(i),dp(46),dp(46));TextView t=text(sites[i],12,white,false);t.setPadding(0,dp(6),0,0);item.addView(t);flex(icons,item);tap(item,new Runnable(){public void run(){openSite(n);}});}
+                for(int i:new int[]{0,1,2,3}){final int n=i;LinearLayout item=col();item.setGravity(Gravity.CENTER);item.addView(symbol(i),dp(46),dp(46));TextView t=text(sites[i],12,white,false);t.setPadding(0,dp(6),0,0);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.addView(t);flex(icons,item);tap(item,new Runnable(){public void run(){openSite(n);}});}
                 recent(2);
             }else if(tab==1){
                 label(stack,tr("Search opens YouTube. Share a video back to FlowSave to see its formats.","खोज YouTube में खुलेगी। वीडियो को FlowSave पर शेयर करें।"),15,muted,20);site(0);
             }else{label(stack,tr("Search opens YouTube Music. Quick save uses MP3.","खोज YouTube Music में खुलेगी। गाने MP3 में सेव होंगे।"),15,muted,18);site(5);site(10);recent(3);}
             label(stack,tr("Save only media you own or have permission to download.","केवल अपनी या अनुमति वाली मीडिया सेव करें।"),12,muted,16);
         }
-        TextView symbol(int i){
-            TextView t=text(new String[]{"▶","◎","f","♪","P","☁","d","v","S","X","♫","r"}[i],23,i==8?black:Color.WHITE,true);
-            t.setGravity(Gravity.CENTER);t.setBackground(box(colors[i],16));return t;
+        Bitmap brands;
+        View symbol(int i){
+            ImageView icon=new ImageView(a);
+            icon.setContentDescription(sites[i]);
+            icon.setBackground(box(colors[i],13));icon.setClipToOutline(true);
+            try{
+                if(brands==null)try(java.io.InputStream stream=a.getAssets().open("brands.png")){brands=BitmapFactory.decodeStream(stream);}
+                int size=brands.getHeight();
+                icon.setImageBitmap(Bitmap.createBitmap(brands,size*i,0,size,size));
+            }catch(Exception missing){icon.setImageResource(android.R.drawable.ic_menu_share);}
+            return icon;
         }
+        final String[] types={"Videos, Shorts, Community photos","Posts, Reels, carousels","Public photo previews, videos","Public videos","Video Pins","Public tracks","Videos","Public videos","Spotlight videos","Video posts","Song links","Hosted videos"};
         void launch(String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("No browser available");}}
         void openSite(int i){launch("https://"+urls[i]+"/");}
         void site(final int i){
             LinearLayout l=row();l.setPadding(0,dp(14),0,dp(14));l.addView(symbol(i),dp(46),dp(46));
-            TextView name=text(sites[i],16,white,true);name.setPadding(dp(12),0,0,0);flex(l,name);
+            TextView name=text(sites[i],16,white,true);LinearLayout details=col();details.setPadding(dp(10),0,dp(4),0);details.addView(name);
+            TextView kind=text(types[i],12,muted,false);kind.setPadding(0,dp(3),0,0);details.addView(kind);flex(l,details);
             l.addView(button(tr("How to save","तरीका"),false,new Runnable(){public void run(){
-                alert().setTitle(sites[i]).setMessage(tr("1. Open a public video or song.\n\n2. Tap Share and choose FlowSave.\n\n3. Choose an available format and tap Download. Some sources may restrict access.","1. वीडियो या गाना खोलें।\n\n2. शेयर करके FlowSave चुनें।\n\n3. फॉर्मेट चुनकर डाउनलोड करें। कुछ लिंक काम नहीं कर सकते।"))
-                .setPositiveButton(tr("Open ","खोलें ")+sites[i],new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openSite(i);}}).setNegativeButton(android.R.string.cancel,null).show();
+                alert().setTitle(sites[i]).setMessage(types[i]+"\n\n"+tr("1. Open the public post or track.\n\n2. Tap Share and choose FlowSave.\n\n3. Choose an available format and tap Download. Only publicly available media can be detected. Some posts expose previews only or require login.","1. सार्वजनिक पोस्ट या गाना खोलें।\n\n2. शेयर करके FlowSave चुनें।\n\n3. फॉर्मेट चुनकर डाउनलोड करें। कुछ लिंक काम नहीं कर सकते।"))
+                .setNeutralButton(tr("Paste link","लिंक पेस्ट करें"),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){tab=0;page(0);clipboard();}}).setPositiveButton(tr("Open ","खोलें ")+sites[i],new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openSite(i);}}).setNegativeButton(android.R.string.cancel,null).show();
             }}));tap(l,new Runnable(){public void run(){openSite(i);}});add(stack,l,0);divider(stack);
         }
         void clipboard(){
