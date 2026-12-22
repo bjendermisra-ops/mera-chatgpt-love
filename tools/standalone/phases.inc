@@ -18,6 +18,6 @@
         if(firstTrack!=0&&processing==0&&(title.startsWith("Processing")||title.startsWith("Combining")||title.startsWith("Verifying")))processing=now;
         if(changed||now-last>=1000||value==100){
             last=now;
-            manager.notify(12,note(title+(value>=0?"   "+value+"%":""),true));
+            notifySafe(12,title+(value>=0?"   "+value+"%":""),true);
         }
     }

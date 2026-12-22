@@ -15,7 +15,7 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.1',sc_ver_code='17')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.2',sc_ver_code='18')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -34,7 +34,7 @@ def add(name,s):
     files['data/files/java/'+name+'.java']=''.join(c if ord(c)<128 else '\\u%04x'%ord(c) for c in s).encode('ascii')
 add('YouTubeFormats',Path(__file__).with_name('YouTubeFormats.java').read_text())
 add('MediaRuntime',Path(__file__).with_name('MediaRuntime.java').read_text())
-add('Links',(src/'Links.java').read_text().replace('if(s.contains("403"))','if(s.contains("import limit"))return "File too large or insufficient space";if(s.contains("unsupported media"))return "Unsupported or damaged media";if(s.contains("403"))').replace('if(s.contains("403"))','if(s.contains("output mismatch"))return "Requested tracks or resolution missing. Try another format.";\n        if(s.contains("403"))').replace('String s=String.valueOf','if("Missing native runtime".equals(e.getMessage()))return "Native libraries unavailable. Check device and native packaging.";\n        String s=String.valueOf'))
+add('Links',(src/'Links.java').read_text().replace('if(s.contains("403"))','if(s.contains("folder unavailable")||e instanceof SecurityException)return "Choose a writable folder in Settings";if(s.contains("import limit"))return "File too large or insufficient space";if(s.contains("unsupported media"))return "Unsupported or damaged media";if(s.contains("403"))').replace('if(s.contains("403"))','if(s.contains("output mismatch"))return "Requested tracks or resolution missing. Try another format.";\n        if(s.contains("403"))').replace('String s=String.valueOf','if("Missing native runtime".equals(e.getMessage()))return "Native libraries unavailable. Check device and native packaging.";\n        String s=String.valueOf'))
 from dashboard import service
 s=Path(__file__).with_name('FlowActivity.java').read_text()
 s=s.replace('        // GUIDE',Path(__file__).with_name('hybrid.inc').read_text())
@@ -99,6 +99,19 @@ s=s.replace('format=selection==7?', 'format=selection==8?"Media":selection==7?')
 for cls in ['StatusSource','InstagramPost']:add(cls,Path(__file__).with_name(cls+'.java').read_text())
 add('WebMedia',Path(__file__).with_name('WebMedia.java').read_text())
 add('MediaHub',Path(__file__).with_name('MediaHub.java').read_text())
+s=s.replace('    private String mediaKey=', Path(__file__).with_name('recovery.inc').read_text()+'    private String mediaKey=')
+s=s.replace('count=total=0;', 'count=total=0;retry=null;')
+s=s.replace('startForeground(12,note(message,true));','try{startForeground(12,note(message,true));}catch(RuntimeException e){message="Open FlowSave and try again";report=message;busy=false;stopSelf();return START_NOT_STICKY;}')
+s=s.replace('manager.notify(13,note(status,false));','notifySafe(13,status,false);')
+s=s.replace('MediaRuntime dl=null;','MediaRuntime dl=null;java.util.ArrayList<String> failed=new java.util.ArrayList<String>();')
+s=s.replace('direct?importMedia(link,folder,prefix)','direct?fetch(link,folder,prefix)')
+s=s.replace('report+=prefix+"  ·', 'failed.add(link);report+=prefix+"  ·')
+s=s.replace('summary=(cancelled?', 'failedItems(intent,importing,failed);summary=(cancelled?')
+s=s.replace('if(cr.update(uri,values,null,null)!=1)', 'if(cancelled)throw new IOException();if(cr.update(uri,values,null,null)!=1)')
+s=s.replace('if(!tree.isEmpty()){remember','if(cancelled)throw new IOException();if(!tree.isEmpty()){remember')
+s=s.replace('long copied=0;', 'if(cancelled)throw new IOException();long copied=0;')
+s=s.replace('if(uri==null)throw new IOException();','if(uri==null)throw new IOException("Folder unavailable");')
+
 add('Transfer',s)
 files[assets+'media.pyz']=(root/'src/main/res/raw/ytdlp').read_bytes()
 pins={'library':'579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef','ffmpeg':'0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'}
@@ -115,5 +128,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Studio-4.1'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-4.2'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

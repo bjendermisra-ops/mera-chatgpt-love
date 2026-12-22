@@ -19,10 +19,23 @@ final class MediaHub {
     volatile int generation;
     int account,filter,offset;
     Future<?> job;
+    static final class Session {
+        String link;
+        boolean loading;
+        LinkedHashMap<String,String> found;
+        LinkedHashSet<String> selection;
+    }
+    boolean loading;
+    LinkedHashSet<String> selection=new LinkedHashSet<String>();
+    Session snapshot(){
+        Session s=new Session();s.link=link;s.loading=loading;s.found=found;
+        s.selection=new LinkedHashSet<String>(selection);return s;
+    }
+    void restore(Session s){link=s.link;loading=s.loading;found=s.found;selection=s.selection;}
     String link="";
     LinkedHashMap<String,String> found=new LinkedHashMap<String,String>();
     MediaHub(FlowActivity.Home home){h=home;a=h.a;}
-    void leave(){generation++;if(job!=null)job.cancel(true);}
+    void leave(){generation++;if(h.page==4)loading=false;if(job!=null)job.cancel(true);}
     boolean current(int token){return token==generation&&!a.isFinishing()&&!a.isDestroyed();}
     TextView hint(String s){return h.label(h.stack,s,14,h.muted,12);}
     void action(String s,boolean primary,Runnable r){h.add(h.stack,h.button(s,primary,r),12);}
@@ -74,7 +87,7 @@ final class MediaHub {
                     if(u!=null&&"content".equals(u.getScheme()))files.put(u.toString(),"Selected file "+(i+1));
                 }
                 if(files.isEmpty()){h.toast("No readable files");return;}
-                link="";found.clear();h.page(4);h.title("Manual selection");display(files,true);return;
+                link="";found=new LinkedHashMap<String,String>();h.page(4);h.title("Manual selection");display(files,true);return;
             }
             account=code-51;offset=0;
             Uri u=data.getData();
@@ -171,7 +184,7 @@ final class MediaHub {
     }
     void inspect(String raw){
         try{link=Links.parse(raw).get(0);}catch(Exception e){h.toast("Paste a public HTTPS link");return;}
-        found.clear();h.page(4);
+        found=new LinkedHashMap<String,String>();selection.clear();h.page(4);loading=true;
         final int token=generation;
         final String target=link;
         final TextView state=hint("Checking public media…");
@@ -180,10 +193,10 @@ final class MediaHub {
                 final LinkedHashMap<String,String> results=WebMedia.inspect(target);
                 a.runOnUiThread(new Runnable(){public void run(){
                     if(!current(token))return;
-                    if(results.isEmpty()){state.setText("No public files found. Try a direct image link or the audio & video option.");return;}
+                    loading=false;if(results.isEmpty()){state.setText("No public files found. Try a direct image link or the audio & video option.");return;}
                     found=results;h.page(4);
                 }});
-            }catch(Exception e){a.runOnUiThread(new Runnable(){public void run(){if(current(token))state.setText("Unable to read this source. Check the link or use audio & video formats.");}});}
+            }catch(Exception e){a.runOnUiThread(new Runnable(){public void run(){if(current(token)){loading=false;state.setText("Unable to read this source. Check the link or use audio & video formats.");}}});}
         }});
     }
     void display(final LinkedHashMap<String,String> items,boolean local){
@@ -204,12 +217,14 @@ final class MediaHub {
         }
         final int token=generation;
         final ArrayList<String> keys=new ArrayList<String>(items.keySet());
-        final LinkedHashSet<String> chosen=new LinkedHashSet<String>();
+        final LinkedHashSet<String> chosen=local?new LinkedHashSet<String>():selection;
         final LinearLayout rows=h.col();
-        final TextView save=h.button("Save selected",true,new Runnable(){public void run(){
+        final Runnable submit=new Runnable(){public void run(){
             if(chosen.isEmpty()){h.toast("Select at least one item");return;}
-            h.saveMedia(new ArrayList<String>(chosen));
-        }});
+            ArrayList<String> ordered=new ArrayList<String>(keys);ordered.retainAll(chosen);h.saveMedia(ordered);
+        }};
+        final TextView save=h.button("Save selected",true,submit);
+        final TextView bottom=keys.size()>5?h.button("Save selected",true,submit):null;
         h.label(h.stack,keys.size()+" "+(keys.size()==1?"item":"items")+" found",19,h.white,18);
         h.add(h.stack,save,12);
         final ArrayList<CheckBox> checks=new ArrayList<CheckBox>();
@@ -218,29 +233,35 @@ final class MediaHub {
             for(CheckBox b:checks)b.setChecked(false);
             if(on)for(int i=0;i<Math.min(20,checks.size());i++)checks.get(i).setChecked(true);
         }});
-        h.add(h.stack,rows,8);
+        h.add(h.stack,rows,8);if(bottom!=null)h.add(h.stack,bottom,16);
         for(final String src:keys){
             final Uri u=Uri.parse(src);
             LinearLayout row=h.row();h.add(rows,row,9);
-            final ImageView photo=new ImageView(a);photo.setImageResource(android.R.drawable.ic_menu_gallery);
+            final ImageView photo=new ImageView(a);photo.setImageResource(items.get(src).startsWith("Video")?android.R.drawable.ic_media_play:android.R.drawable.ic_menu_gallery);
             photo.setScaleType(ImageView.ScaleType.CENTER_CROP);photo.setBackground(h.box(h.card,14));photo.setClipToOutline(true);
             photo.setContentDescription("Preview "+items.get(src));row.addView(photo,h.dp(76),h.dp(68));
             if(local){
                 h.thumbnail(u,photo);
                 h.tap(photo,new Runnable(){public void run(){h.openFile(u,false,false);}});
             }else if(!items.get(src).startsWith("Video")){
-                h.images.execute(new Runnable(){public void run(){if(current(token))h.loadArt(src,photo,new MediaRuntime.Scan(src));}});
+                final String small=items instanceof InstagramPost.Slides?((InstagramPost.Slides)items).previews.get(src):null;
+                h.images.execute(new Runnable(){public void run(){
+                    if(!current(token))return;
+                    String request=small==null?src:small;
+                    h.loadArt(request,photo,new MediaRuntime.Scan(request));
+                    if(small!=null&&current(token)&&h.cache.get(request)==null)h.loadArt(src,photo,new MediaRuntime.Scan(src));
+                }});
                 h.tap(photo,new Runnable(){public void run(){ImageView big=new ImageView(a);big.setImageDrawable(photo.getDrawable());big.setAdjustViewBounds(true);h.alert().setView(big).setPositiveButton("Close",null).show();}});
             }
             CheckBox pick=new CheckBox(a);pick.setText(items.get(src));pick.setTextColor(h.white);pick.setTextSize(14);pick.setMaxLines(2);pick.setMinHeight(h.dp(58));
             pick.setButtonTintList(android.content.res.ColorStateList.valueOf(h.accent));
             h.flex(row,pick);checks.add(pick);
             pick.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener(){public void onCheckedChanged(CompoundButton b,boolean on){
-                if(on&&chosen.size()>=20){b.setChecked(false);h.toast("Save up to 20 at once");return;}
+                if(on&&!chosen.contains(src)&&chosen.size()>=20){b.setChecked(false);h.toast("Save up to 20 at once");return;}
                 if(on)chosen.add(src);else chosen.remove(src);
-                save.setText("Save selected   ·   "+chosen.size());
+                save.setText("Save selected   ·   "+chosen.size());if(bottom!=null)bottom.setText(save.getText());
             }});
-            if(keys.size()==1||keys.size()<=20&&checks.size()==1&&items.get(src).startsWith("Thumbnail"))pick.setChecked(true);
+            if(chosen.contains(src)||keys.size()==1||chosen.isEmpty()&&keys.size()<=20&&checks.size()==1&&items.get(src).startsWith("Thumbnail"))pick.setChecked(true);
         }
     }
 }

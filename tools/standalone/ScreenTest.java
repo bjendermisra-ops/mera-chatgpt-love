@@ -1,0 +1,103 @@
+package com.my.newproject59;
+import android.view.*;
+import android.widget.*;
+import android.content.pm.*;
+import org.junit.*;
+import static org.junit.Assert.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import org.robolectric.android.controller.ActivityController;
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk={29,35},manifest=Config.NONE,qualifiers="w320dp-h560dp")
+public class ScreenTest {
+ ActivityController<FlowActivity> ctl;FlowActivity a;
+ @Before public void init(){ctl=Robolectric.buildActivity(FlowActivity.class).setup();a=ctl.get();}
+ @After public void close(){if(ctl!=null)ctl.pause().stop().destroy();}
+ void install(String pkg){
+  PackageInfo p=new PackageInfo();p.packageName=pkg;p.applicationInfo=new ApplicationInfo();
+  p.applicationInfo.packageName=pkg;p.applicationInfo.flags|=ApplicationInfo.FLAG_INSTALLED;p.applicationInfo.enabled=true;
+  Shadows.shadowOf(a.getPackageManager()).installPackage(p);
+ }
+ @Test public void nav(){
+  for(int i=0;i<5;i++){
+   a.home.nav.getChildAt(i).performClick();assertEquals(new int[]{0,3,1,4,2}[i],a.home.page);
+   assertEquals(5,a.home.nav.getChildCount());
+  }
+  a.onBackPressed();assertEquals(0,a.home.page);
+ }
+ @Test public void business(){
+  install("com.whatsapp.w4b");a.home.page(3);
+  assertEquals(2,a.home.hub.lastMask);assertEquals(1,a.home.hub.account);
+  String uri="content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fmedia%2Fcom.whatsapp.w4b%2FWhatsApp%20Business%2FMedia";
+  a.home.prefs.edit().putString("statuses0",uri).apply();
+  String[] paths=a.home.hub.folders();assertEquals("",paths[0]);assertEquals(uri,paths[1]);
+ }
+ @Test public void both(){install("com.whatsapp");install("com.whatsapp.w4b");a.home.page(3);assertEquals(3,a.home.hub.lastMask);
+  ((ViewGroup)a.home.stack.getChildAt(1)).getChildAt(1).performClick();assertEquals(1,a.home.hub.account);
+  ((ViewGroup)a.home.stack.getChildAt(1)).getChildAt(0).performClick();assertEquals(0,a.home.hub.account);
+ }
+ @Test public void normal(){install("com.whatsapp");a.home.page(3);assertEquals(1,a.home.hub.lastMask);assertEquals(0,a.home.hub.account);}
+ @Test public void none(){a.home.page(3);assertEquals(-1,a.home.hub.account);}
+ @Test public void rotate(){a.home.input.setText("https://example.org/a.jpg");a.home.page(2);ctl.recreate();a=ctl.get();assertEquals(2,a.home.page);a.home.page(0);assertEquals("https://example.org/a.jpg",a.home.input.getText().toString());}
+ View find(View v,String s){
+  if(v instanceof TextView&&((TextView)v).getText().toString().startsWith(s))return v;
+  if(v instanceof ViewGroup){ViewGroup group=(ViewGroup)v;for(int i=0;i<group.getChildCount();i++){View x=find(group.getChildAt(i),s);if(x!=null)return x;}}
+  return null;
+ }
+ void gallery(){
+  MediaHub hub=a.home.hub;hub.link="https://www.instagram.com/p/DhQDq5SkTb-/";
+  for(int i=1;i<=15;i++)hub.found.put("https://s.cdninstagram.com/"+i+".mp4","Video  "+i+" / 15");
+  a.home.page(4);
+ }
+ @Test public void selectAll(){
+  gallery();find(a.home.stack,"Select all").performClick();assertEquals(15,a.home.hub.selection.size());
+  find(a.home.stack,"Select all").performClick();assertEquals(0,a.home.hub.selection.size());
+ }
+ @Test public void rotateSelection(){
+  gallery();find(a.home.stack,"Select all").performClick();ctl.recreate();a=ctl.get();
+  assertEquals(4,a.home.page);assertEquals(15,a.home.hub.selection.size());assertNotNull(find(a.home.stack,"15 items"));
+ }
+ @Test public void changedGrant(){
+  install("com.whatsapp");install("com.whatsapp.w4b");a.home.page(3);
+  String wrong="content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fmedia%2Fcom.whatsapp.w4b%2FWhatsApp%20Business%2FMedia";
+  a.home.hub.result(51,new android.content.Intent().setData(android.net.Uri.parse(wrong)));
+  assertEquals("",a.home.hub.folders()[0]);assertEquals("",a.home.hub.folders()[1]);
+ }
+ @Test public void saveOrder(){
+  gallery();find(a.home.stack,"Video  12 /").performClick();find(a.home.stack,"Video  2 /").performClick();
+  find(a.home.stack,"Save selected").performClick();
+  android.content.Intent i=Shadows.shadowOf(a).getNextStartedService();
+  assertNotNull(i);assertEquals(java.util.Arrays.asList("https://s.cdninstagram.com/2.mp4","https://s.cdninstagram.com/12.mp4"),i.getStringArrayListExtra("media"));
+ }
+ @Test public void networkPolicy(){
+  assertTrue(Transfer.transientFailure(new java.io.IOException("HTTP 503")));
+  assertTrue(Transfer.transientFailure(new java.net.SocketTimeoutException()));
+  assertFalse(Transfer.transientFailure(new java.io.IOException("HTTP 403")));
+  assertFalse(Transfer.transientFailure(new java.io.IOException("HTTP 429")));
+  assertFalse(Transfer.transientFailure(new java.io.IOException("File exceeds import limit")));
+ }
+ @Test public void retrySubset(){
+  Transfer svc=Robolectric.buildService(Transfer.class).create().get();
+  android.content.Intent original=new android.content.Intent(a,Transfer.class).putExtra("mode",4).putExtra("url","https://example.org/first\nhttps://example.org/second");
+  java.util.ArrayList<String> failed=new java.util.ArrayList<>();failed.add("https://example.org/second");
+  svc.failedItems(original,false,failed);
+  assertEquals(failed.get(0),Transfer.retryIntent().getStringExtra("url"));assertEquals(4,Transfer.retryIntent().getIntExtra("mode",0));
+  Transfer.retryUntil=-1;assertNull(Transfer.retryIntent());
+ }
+ @Test public void cancelRetry(){
+  Transfer svc=Robolectric.buildService(Transfer.class).create().get();
+  Transfer.retry=null;Transfer.cancelled=true;
+  svc.failedItems(new android.content.Intent(),true,new java.util.ArrayList<>(java.util.Arrays.asList("https://example.org/f")));
+  assertNull(Transfer.retryIntent());Transfer.cancelled=false;
+ }
+ @Test public void allTabsSmallScreen(){
+  for(int i=0;i<5;i++){
+   a.home.page(i);
+   View root=a.home.root;
+   root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(560,View.MeasureSpec.EXACTLY));
+   root.layout(0,0,320,560);assertTrue(a.home.nav.getBottom()<=560);
+   for(int k=0;k<5;k++)assertTrue(a.home.nav.getChildAt(k).getWidth()>0);
+  }
+ }
+}

@@ -28,6 +28,11 @@
             prefs.setJavaScriptEnabled(true);
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
             web.setWebViewClient(new android.webkit.WebViewClient(){
+                public boolean onRenderProcessGone(android.webkit.WebView view,android.webkit.RenderProcessGoneDetail detail){
+                    if(dialog.isShowing())dialog.dismiss();
+                    toast("Guide closed. You can reopen it.");
+                    return true;
+                }
                 private void failed(){
                     bar.setVisibility(View.GONE);web.setVisibility(View.GONE);error.setVisibility(View.VISIBLE);
                 }

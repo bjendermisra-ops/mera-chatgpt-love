@@ -13,8 +13,11 @@ final class YouTubeFormats {
             ||host.equals("youtube-nocookie.com")||host.endsWith(".youtube-nocookie.com");
     }
     static SortedMap<Integer,Integer> sizes(String json)throws JSONException{
+        return fromFormats(new JSONArray(json));
+    }
+    static SortedMap<Integer,Integer> fromFormats(JSONArray formats)throws JSONException{
         SortedMap<Integer,Integer> out=new TreeMap<Integer,Integer>(Collections.reverseOrder());
-        JSONArray formats=new JSONArray(json);
+
         for(int i=0;i<formats.length();i++){
             JSONObject f=formats.getJSONObject(i);
             int h=f.optInt("height",0),w=f.optInt("width",0);

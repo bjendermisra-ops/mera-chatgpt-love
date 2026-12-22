@@ -1,5 +1,5 @@
     void remember(File f,Uri uri){
-        try{
+        try{synchronized(Transfer.class){
             SharedPreferences p=getSharedPreferences("save",0);
             org.json.JSONArray a=new org.json.JSONArray(p.getString("history","[]"));
             org.json.JSONArray next=new org.json.JSONArray();
@@ -8,5 +8,5 @@
             next.put(item);
             for(int i=0;i<a.length()&&next.length()<120;i++)next.put(a.get(i));
             p.edit().putString("history",next.toString()).apply();
-        }catch(Exception ignored){}
+        }}catch(Exception ignored){}
     }

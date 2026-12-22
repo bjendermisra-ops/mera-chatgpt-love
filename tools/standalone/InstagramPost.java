@@ -9,6 +9,22 @@ import org.json.*;
 
 /** Only use the public, post-specific embed. Do not treat its cover as another slide. */
 final class InstagramPost {
+    static final class Slides extends LinkedHashMap<String,String>{
+        final Map<String,String> previews=new HashMap<String,String>();
+        void preview(String original,JSONObject node){
+            JSONArray resources=node.optJSONArray("display_resources");
+            int best=Integer.MAX_VALUE;
+            for(int i=0;resources!=null&&i<resources.length();i++){
+                JSONObject version=resources.optJSONObject(i);
+                if(version==null)continue;
+                int width=version.optInt("config_width"),height=version.optInt("config_height");
+                if(width<220||width>640||height<1||height>1280)continue;
+                int score=Math.abs(width-320)+(width==height?100:0);
+                String url=version.optString("src","");
+                if(score<best&&media(url)){best=score;previews.put(original,url);}
+            }
+        }
+    }
     static final int MAX=1536*1024;
     static final Pattern CONTEXT=Pattern.compile("\"contextJSON\"\\s*:\\s*");
     static String code(String raw){
@@ -39,7 +55,7 @@ final class InstagramPost {
         return !quote&&depth==0;
     }
     static LinkedHashMap<String,String> parse(String html,String code){
-        LinkedHashMap<String,String> out=new LinkedHashMap<String,String>();
+        Slides out=new Slides();
         Matcher match=CONTEXT.matcher(html);
         for(int tries=0;tries<4&&match.find();tries++){
             try{
@@ -69,7 +85,10 @@ final class InstagramPost {
                             }
                         }
                     }
-                    if(media(url)&&!out.containsKey(url))out.put(url,(video?"Video":"Photo")+"  "+(i+1)+" / "+edges.length());
+                    if(media(url)&&!out.containsKey(url)){
+                        out.put(url,(video?"Video":"Photo")+"  "+(i+1)+" / "+edges.length());
+                        if(!video)out.preview(url,node);
+                    }
                 }
                 if(!out.isEmpty())break;
             }catch(Exception ignored){}
