@@ -20,6 +20,7 @@ public class FlowActivity extends Activity {
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code>=51&&code<=53&&result==RESULT_OK&&data!=null){home.hub.result(code,data);return;}
         if(code==TREE&&result==RESULT_OK&&data!=null&&data.getData()!=null)try{
             Uri u=data.getData();
             getContentResolver().takePersistableUriPermission(u,data.getFlags()&3);
@@ -55,24 +56,27 @@ public class FlowActivity extends Activity {
     }
     protected void onResume(){super.onResume();if(home!=null)home.watch.run();}
     protected void onPause(){if(home!=null)home.root.removeCallbacks(home.watch);super.onPause();}
+    public void onTrimMemory(int level){
+        super.onTrimMemory(level);if(home!=null&&level>=10)home.cache.evictAll();
+    }
     protected void onDestroy(){
         if(home!=null){
             home.root.removeCallbacks(home.watch);
             if(home.guide!=null)home.guide.dismiss();
             if(home.sheet!=null)home.sheet.dismiss();
-            home.images.shutdownNow();
+            home.hub.leave();home.hub.work.shutdownNow();home.images.shutdownNow();home.cache.evictAll();
         }
         super.onDestroy();
     }
     static class Home {
-        final FlowActivity a;
+        final FlowActivity a;final MediaHub hub;
         final SharedPreferences prefs;
         final LinearLayout root,stack,nav;
         final ScrollView scroll;
         final int mint=0xffffd137,black=0xff211d11,white,muted,ink,card,line,accent;
         final boolean dark,hi;
-        final java.util.concurrent.ExecutorService images=java.util.concurrent.Executors.newFixedThreadPool(2);
-        final android.util.LruCache<String,Bitmap> cache=new android.util.LruCache<String,Bitmap>(28);
+        final java.util.concurrent.ExecutorService images=java.util.concurrent.Executors.newSingleThreadExecutor();
+        final android.util.LruCache<String,Bitmap> cache=new android.util.LruCache<String,Bitmap>(2048){protected int sizeOf(String key,Bitmap b){return 1+b.getAllocationByteCount()/1024;}};
         final String[] sites={"YouTube","Instagram","Facebook","TikTok","Pinterest","SoundCloud","Dailymotion","Vimeo","Snapchat","X","JioSaavn","Reddit"};
         final String[] urls={"www.youtube.com","www.instagram.com","www.facebook.com","www.tiktok.com","www.pinterest.com","soundcloud.com","www.dailymotion.com","vimeo.com","www.snapchat.com","x.com","www.jiosaavn.com","www.reddit.com"};
         final int[] colors={0xffde2221,0xffbe3078,0xff1769e0,0xff10161c,0xffc51931,0xffe15015,0xff1438c3,0xff0679af,0xffffd137,0xff121212,0xff087c74,0xffe44312};
@@ -81,12 +85,12 @@ public class FlowActivity extends Activity {
         LinearLayout progress;
         ProgressBar meter;
         Dialog sheet;
-        int page,tab,mode,filter;
+        int page,tab,mode,filter,historyPage;
         String draft="";
         long pending;
         boolean active;
         Home(FlowActivity activity){
-            a=activity;prefs=a.getSharedPreferences("save",0);
+            a=activity;hub=new MediaHub(this);prefs=a.getSharedPreferences("save",0);
             dark=prefs.getBoolean("dark",false);hi=prefs.getBoolean("hi",false);
             white=dark?0xfffafafa:0xff181922;muted=dark?0xffb6bac6:0xff626575;
             ink=dark?0xff101115:0xffffffff;card=dark?0xff1e2028:0xfff5f6f9;line=dark?0xff333640:0xffe8e9ee;
@@ -139,8 +143,7 @@ public class FlowActivity extends Activity {
             divider(root);nav.setPadding(dp(8),dp(2),dp(8),dp(2));nav.setBaselineAligned(false);root.addView(nav,-1,-2);
             a.setContentView(root);
             page(0);
-            final Context app=a.getApplicationContext();
-            images.execute(new Runnable(){public void run(){try{MediaRuntime.open(app);}catch(Exception ignored){}}});
+
         }
         View icon(final int k,final int color){
             return new View(a){
@@ -150,23 +153,25 @@ public class FlowActivity extends Activity {
                     p.setStrokeWidth(2);p.setColor(color);p.setStrokeCap(Paint.Cap.ROUND);p.setStyle(Paint.Style.STROKE);
                     if(k==0){c.drawLine(0,-9,0,4,p);c.drawLine(-5,-1,0,4,p);c.drawLine(5,-1,0,4,p);c.drawLine(-8,9,8,9,p);}
                     if(k==1){c.drawRoundRect(-10,-8,10,8,4,4,p);Path q=new Path();q.moveTo(-2,-4);q.lineTo(5,0);q.lineTo(-2,4);q.close();p.setStyle(Paint.Style.FILL);c.drawPath(q,p);}
+                    if(k==3){c.drawArc(new RectF(-9,-9,9,9),-65,280,false,p);c.drawCircle(0,0,4,p);p.setStyle(Paint.Style.FILL);c.drawCircle(-2,-9,1.6f,p);}
+                    if(k==4){for(int x=-9;x<=2;x+=11)for(int y=-9;y<=2;y+=11)c.drawRoundRect(x,y,x+7,y+7,2,2,p);}
                     if(k==2){c.drawCircle(0,0,7,p);c.drawCircle(0,0,2.3f,p);for(int j=0;j<8;j++){c.drawLine(0,7,0,9.5f,p);c.rotate(45);}}
                 }
             };
         }
         void page(int next){
             if(input!=null){draft=input.getText().toString();input=null;}
-            page=next;stack.removeAllViews();nav.removeAllViews();progress=null;
-            String[] items={tr("Download","डाउनलोड"),tr("Library","लाइब्रेरी"),tr("Settings","सेटिंग्स")};
-            for(int j=0;j<3;j++){
+            hub.leave();page=next;stack.removeAllViews();nav.removeAllViews();progress=null;
+            String[] items={tr("Home","होम"),tr("Library","लाइब्रेरी"),tr("Settings","सेटिंग्स"),tr("Status","स्टेटस"),tr("Tools","टूल्स")};
+            for(int j:new int[]{0,3,1,4,2}){
                 final int n=j;LinearLayout tile=col();tile.setGravity(Gravity.CENTER);tile.setPadding(0,dp(7),0,dp(8));
-                View ic=icon(j,j==page?black:muted);if(page==j)ic.setBackground(box(mint,18));tile.addView(ic,dp(57),dp(31));
+                View ic=icon(j,j==page?black:muted);if(page==j)ic.setBackground(box(mint,18));tile.addView(ic,dp(48),dp(31));
                 TextView t=text(items[j],12,j==page?white:muted,true);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setIncludeFontPadding(true);
                 t.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 tile.addView(t,-1,dp(24));tile.setSelected(page==j);
                 tap(tile,new Runnable(){public void run(){if(n==0)tab=0;page(n);}});flex(nav,tile);
             }
-            if(page==0)home();else if(page==1)library();else settings();
+            if(page==0)home();else if(page==1)library();else if(page==3)hub.status();else if(page==4)hub.tools();else settings();
             scroll.scrollTo(0,0);
         }
         void tabs(){
@@ -259,7 +264,7 @@ public class FlowActivity extends Activity {
             paste(data.getItemAt(0).getText().toString());
         }
         void paste(String raw){
-            try{draft=android.text.TextUtils.join("\n",Links.parse(raw));if(input!=null)input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(65536)});input.setText(draft);review(draft);}
+            try{draft=android.text.TextUtils.join("\n",Links.parse(raw));if(input!=null)input.setText(draft);review(draft);}
             catch(Exception e){toast(tr("Paste a public HTTPS link","HTTPS लिंक पेस्ट करें"));}
         }
         void submit(boolean quick){
@@ -274,7 +279,7 @@ public class FlowActivity extends Activity {
             if(!quick&&!v.toLowerCase(Locale.ROOT).contains("https://")){
                 launch("https://"+(tab==2?"music.youtube.com/search?q=":"www.youtube.com/results?search_query=")+Uri.encode(v));return;
             }
-            try{String batch=android.text.TextUtils.join("\n",Links.parse(v));if(quick)begin(batch,tab==2?(mode==4||mode==5?mode:7):mode,0);else review(batch);}
+            try{String batch=android.text.TextUtils.join("\n",Links.parse(v));if(quick&&batch.indexOf(10)<0&&Uri.parse(batch).getPath().contains("/p/")&&Uri.parse(batch).getHost().matches("(?i)(.*[.])?instagram[.]com"))hub.inspect(batch);else if(quick)begin(batch,tab==2?(mode==4||mode==5?mode:7):mode,0);else review(batch);}
             catch(Exception e){toast("Check your HTTPS links (up to 10).");}
         }
         String[] formats(){return new String[]{"Best available","Up to 1080p","Up to 720p","Up to 480p","MP3 · High quality","M4A","MP4","MP3 · Fast 160 kbps"};}
@@ -286,9 +291,7 @@ public class FlowActivity extends Activity {
                 pending=SystemClock.elapsedRealtime()+5000;
                 if(page!=0||tab==3){tab=0;page(0);}
                 scroll.scrollTo(0,0);watch.run();
-                if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0&&!prefs.getBoolean("asked",false)){
-                    prefs.edit().putBoolean("asked",true).apply();a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
-                }
+                notifications();
             }catch(Exception e){toast("Unable to start transfer");}
         }
         final Runnable watch=new Runnable(){
@@ -301,7 +304,7 @@ public class FlowActivity extends Activity {
                 boolean running=busy||now<pending;
                 if(active&&!running){
                     if(pending!=0&&Transfer.started>=pending-5000)pending=0;
-                    if(page<2&&sheet==null)page(page);
+                    if(page==1){historyPage=0;filter=0;}if(page<2&&sheet==null)page(page);
                     if(page!=0)toast(Transfer.message);
                 }
                 active=running;
@@ -334,23 +337,29 @@ public class FlowActivity extends Activity {
         void library(){
             title(tr("Library","लाइब्रेरी"));
             LinearLayout l=row();add(stack,l,15);
-            String[] filters={tr("All","सभी"),tr("Video","वीडियो"),tr("Audio","ऑडियो")};
-            for(int i=0;i<3;i++){final int n=i;if(i>0)l.addView(new View(a),dp(6),1);flex(l,button(filters[i],filter==i,new Runnable(){public void run(){filter=n;page(1);}}));}
+            String[] filters={tr("All","सभी"),tr("Video","वीडियो"),tr("Audio","ऑडियो"),tr("Images","चित्र")};
+            for(int i=0;i<4;i++){final int n=i;if(i>0)l.addView(new View(a),dp(6),1);TextView f=button(filters[i],filter==i,new Runnable(){public void run(){filter=n;historyPage=0;page(1);}});f.setSingleLine(true);f.setPadding(dp(3),0,dp(3),0);f.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);flex(l,f);}
             add(stack,button(tr("Open device downloads","फ़ोन के डाउनलोड खोलें"),false,new Runnable(){public void run(){try{a.startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS"));}catch(Exception e){toast("Open Files / Downloads");}}}),14);
-            recent(120);
+            if(historyPage>0)option("Previous files","",new Runnable(){public void run(){historyPage--;page(1);}});
+            recent(20);
             option(tr("Find saved files","फ़ाइल कहाँ मिलेगी"),location(),new Runnable(){public void run(){showGuide(true);}});
         }
         void recent(int maximum){
-            int count=0;
+            int count=0,matched=0;
             try{
                 JSONArray list=new JSONArray(prefs.getString("history","[]"));
-                for(int i=0;i<list.length()&&count<maximum;i++){
+                for(int i=0;i<list.length();i++){
                     final JSONObject item=list.getJSONObject(i);
                     final String name=item.getString("name");
                     final Uri uri=Uri.parse(item.getString("uri"));
                     String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
                     final boolean audio=ext.matches("mp3|m4a|wav|aac|flac|ogg|opus");
-                    if(page==1&&filter!=0&&audio!=(filter==2)||page==0&&tab==2&&!audio)continue;
+                    if(page==1&&filter!=0&&filter!=(audio?2:WebMedia.image(name)?3:1)||page==0&&tab==2&&!audio)continue;
+                    if(page==1&&matched++<historyPage*maximum)continue;
+                    if(count>=maximum){
+                        if(page==1)option("Next files","",new Runnable(){public void run(){historyPage++;page(1);}});
+                        break;
+                    }
                     if(count++==0)label(stack,tr("Recently saved","हाल में सेव की गई"),18,white,22);
                     LinearLayout l=row();
                     final ImageView art=new ImageView(a);art.setBackground(box(card,12));art.setClipToOutline(true);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -363,7 +372,7 @@ public class FlowActivity extends Activity {
                     TextView more=text("⋮",24,muted,true);more.setContentDescription("File options");more.setGravity(Gravity.CENTER);l.addView(more,dp(44),dp(50));
                     tap(l,new Runnable(){public void run(){openFile(uri,audio,false);}});
                     tap(more,new Runnable(){public void run(){
-                        alert().setTitle(name).setItems(new String[]{"Play","Share file","Remove from history"},new DialogInterface.OnClickListener(){
+                        alert().setTitle(name).setItems(new String[]{"Open","Share file","Remove from history"},new DialogInterface.OnClickListener(){
                             public void onClick(DialogInterface d,int n){if(n<2)openFile(uri,audio,n==1);else removeHistory(uri);}
                         }).show();
                     }});add(stack,l,13);
@@ -372,11 +381,11 @@ public class FlowActivity extends Activity {
             if(count==0&&page==1)label(stack,tr("New downloads will appear here. Older files are in your device downloads.","नए डाउनलोड यहाँ दिखेंगे। पुरानी फ़ाइलें फ़ोन के डाउनलोड में हैं।"),15,muted,20);
         }
         void thumbnail(final Uri uri,final ImageView v){
-            final String key=uri.toString();Bitmap cached=cache.get(key);
+            final int token=hub.generation;final String key=uri.toString();Bitmap cached=cache.get(key);
             if(cached!=null){v.setImageBitmap(cached);return;}
             images.execute(new Runnable(){public void run(){try{
-                final Bitmap b=a.getContentResolver().loadThumbnail(uri,new android.util.Size(160,160),null);
-                if(b!=null){cache.put(key,b);a.runOnUiThread(new Runnable(){public void run(){if(v.isAttachedToWindow())v.setImageBitmap(b);}});}
+                if(Build.VERSION.SDK_INT<29||!hub.current(token))return;final Bitmap b=a.getContentResolver().loadThumbnail(uri,new android.util.Size(160,160),null);
+                if(b!=null&&hub.current(token)){cache.put(key,b);a.runOnUiThread(new Runnable(){public void run(){if(v.isAttachedToWindow())v.setImageBitmap(b);}});}
             }catch(Exception ignored){}}});
         }
         void removeHistory(Uri uri){
@@ -388,7 +397,7 @@ public class FlowActivity extends Activity {
         }
         void openFile(Uri uri,boolean audio,boolean share){
             try{
-                String type=audio?"audio/*":"video/*";
+                String type=a.getContentResolver().getType(uri);if(type==null)type=audio?"audio/*":"*/*";
                 Intent i=new Intent(share?Intent.ACTION_SEND:Intent.ACTION_VIEW);
                 if(share){i.setType(type);i.putExtra(Intent.EXTRA_STREAM,uri);i.setClipData(ClipData.newRawUri("Media",uri));}else i.setDataAndType(uri,type);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);a.startActivity(share?Intent.createChooser(i,"Share file"):i);
@@ -452,7 +461,29 @@ public class FlowActivity extends Activity {
             long total=video>0&&audio>0?video+audio:combined;
             return total>0?"   ~"+android.text.format.Formatter.formatFileSize(a,total):"";
         }
+        void notifications(){
+                if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0&&!prefs.getBoolean("asked",false)){
+                    prefs.edit().putBoolean("asked",true).apply();a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
+                }
+        }
+        void saveMedia(java.util.ArrayList<String> sources){
+            if(Transfer.busy||pending>SystemClock.elapsedRealtime()){toast("Wait for this download to finish");return;}
+            if(Build.VERSION.SDK_INT<29){toast("Requires Android 10+");return;}
+            try{
+                a.startForegroundService(new Intent(a,Transfer.class).putStringArrayListExtra("media",sources).putExtra("mode",8).putExtra("tree",prefs.getString("tree","")));
+                pending=SystemClock.elapsedRealtime()+5000;tab=0;page(0);watch.run();notifications();
+            }catch(Exception e){toast("Unable to start save");}
+        }
         void review(final String batch){
+            if(batch.indexOf('\n')<0){
+                String host=Uri.parse(batch).getHost();
+                if(WebMedia.image(batch)||host!=null&&(host.matches("(?i)(.*[.])?instagram[.]com")&&Uri.parse(batch).getPath().contains("/p/")||host.matches("(?i)(.*[.])?(pinterest[.]com|pin[.]it)"))){
+                    hub.inspect(batch);return;
+                }
+            }
+            reviewFormats(batch);
+        }
+        void reviewFormats(final String batch){
             if(Transfer.busy||pending>SystemClock.elapsedRealtime()){toast("A transfer is already running");return;}
             final java.util.ArrayList<String> links=Links.parse(batch);
             if(sheet!=null)sheet.dismiss();
@@ -475,6 +506,7 @@ public class FlowActivity extends Activity {
             panel.addView(wrap,-1,Math.min(dp(385),Math.max(dp(110),height-dp(392))));
             final boolean compact=height<dp(535);
             if(compact){preview.setVisibility(View.GONE);head.setPadding(0,0,0,0);}
+            if(one) add(body,button(WebMedia.videoId(link)!=null?"View thumbnails":"Find images & post covers",false,new Runnable(){public void run(){d.dismiss();hub.inspect(link);}}),10);
             label(body,tr("Audio","ऑडियो"),14,muted,14);
             final RadioGroup g=new RadioGroup(a);
             final int sel=tab==2?(mode==4||mode==5?mode:7):mode;
@@ -523,7 +555,7 @@ public class FlowActivity extends Activity {
                         }
                     }});
                     final String pic=data.optString("thumbnail","");
-                    if(!scan.stopped&&pic.startsWith("https://"))loadArt(pic,photo,scan);
+                    if(!scan.stopped&&d.isShowing()&&pic.startsWith("https://"))loadArt(pic,photo,scan);
                 }catch(Exception e){
                     final String reason=Links.failure(e);
                     a.runOnUiThread(new Runnable(){public void run(){root.removeCallbacks(timeout);if(!scan.stopped&&d.isShowing())meta.setText(reason+" · Presets available");}});
@@ -533,8 +565,7 @@ public class FlowActivity extends Activity {
         void loadArt(String url,final ImageView photo,MediaRuntime.Scan scan){
             javax.net.ssl.HttpsURLConnection c=null;
             try{
-                c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
-                c.setInstanceFollowRedirects(false);c.setConnectTimeout(4000);c.setReadTimeout(4000);
+                c=WebMedia.get(url);
                 if(c.getResponseCode()!=200||c.getContentLength()>2000000||!String.valueOf(c.getContentType()).startsWith("image/"))return;
                 java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
                 try(java.io.InputStream in=c.getInputStream()){
@@ -543,7 +574,7 @@ public class FlowActivity extends Activity {
                 }
                 byte[] raw=out.toByteArray();BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
                 BitmapFactory.decodeByteArray(raw,0,raw.length,opts);opts.inJustDecodeBounds=false;opts.inSampleSize=1;
-                while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>480)opts.inSampleSize*=2;
+                while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>256)opts.inSampleSize*=2;
                 final Bitmap image=BitmapFactory.decodeByteArray(raw,0,raw.length,opts);
                 if(image!=null)a.runOnUiThread(new Runnable(){public void run(){if(photo.isAttachedToWindow())photo.setImageBitmap(image);}});
             }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}

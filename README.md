@@ -1,6 +1,15 @@
-# FlowSave Studio 3.1
+# FlowSave Studio 4.0
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
+
+## Version 4.0
+
+Choose the standard SWB for ARM64 or FlowSave-Studio-4.0-armeabi-v7a.swb for 32-bit ARM. Each contains one runtime. Both target Android 10 or later and retain the same package and version code. Build with the same signing key for upgrades. To regenerate the 32-bit variant pass the local AAR folder containing library.aar and ffmpeg.aar as the second builder argument and armeabi-v7a as the third.
+
+- Status uses a read grant for the selected WhatsApp or Business Media or .Statuses tree. Select individual files when the system picker hides the folder. The first 120 matching documents appear in pages of 20. Use the system viewer for local previews and Library to share saved items.
+- Tools reads public HTTPS metadata and direct links. It supports Open Graph, Twitter image tags, selected JSON-LD media attributes and four YouTube thumbnail variants. The parser reads the first 768 KiB of HTML and returns up to 20 distinct links. Dynamic, private and login-only carousels can be missing or incomplete. No authenticated scraping or background clipboard monitoring.
+- The new import path streams to private staging storage and validates media before publishing. Images are capped at 64 MiB and MP4 imports at 512 MiB, subject to available space. Hash matches for accessible items in recent history skip duplicate writes. Images and statuses do not require the Python runtime. No new web endpoints are involved.
+- WebMediaTest.java is a host test. Compile against the extracted classes and android.jar and run com.my.newproject59.WebMediaTest with optional local fixtures using canonical file extensions. Live URL arguments report availability separately. Test folder grants, cancellation, notification actions and low-memory lifecycle behavior on hardware before distribution.
 
 ## Version 3.1
 
@@ -16,7 +25,7 @@ Ad delivery depends on the network, approval, consent, third-party cookie settin
 
 ## Interface
 
-Native Android screens include a light and dark theme, link entry, source shortcuts, a format sheet, transfer status, library filters, system playback and sharing. The library tracks up to 120 new saves. Search opens the selected external service. There is no embedded recommendation feed or WhatsApp status reader. Hindi labels cover primary actions only. The web companion is unchanged.
+Native Android screens include a light and dark theme, link entry, source shortcuts, a format sheet, transfer status, library filters, system playback and sharing. The library tracks up to 120 new saves. Search opens the selected external service. There is no embedded recommendation feed. Hindi labels cover primary actions only. The web companion is unchanged.
 
 ## Quick downloads
 
@@ -26,7 +35,7 @@ In one host run using a local HTML page with 800 ms of added delay, downloading 
 
 ## Transfer feedback
 
-The app prepares local runtime files in the background on launch. After confirmation, the transfer card displays elapsed time and stages reported by the engine. Percent, speed and ETA apply to the current track when available. The bar is indeterminate during lookup and processing. No new network requests run on launch.
+The app initializes the native engine on the first format probe or engine download. After confirmation, the transfer card displays elapsed time and stages reported by the engine. Percent, speed and ETA apply to the current track when available. The bar is indeterminate during lookup and processing. No new network requests run on launch.
 
 ## YouTube format review
 
@@ -36,13 +45,13 @@ A host test with a vertical Short returned six sizes through 720 x 1280. The sou
 
 ## Single Sketchware project
 
-Import FlowSave-Studio-3.1.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+Import FlowSave-Studio-4.0.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
 
 Paste an authorized direct media link and tap Quick save. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select MP3 · Fast or MP3 · High quality for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
 
-To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-3.1.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-4.0.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
 
-The 3.1 archive was unpacked, compiled in a minimal launcher harness (69 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
+Each 4.0 archive was unpacked, compiled in a minimal launcher harness (95 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
 
 ## Previous 1.4 companion edition
 

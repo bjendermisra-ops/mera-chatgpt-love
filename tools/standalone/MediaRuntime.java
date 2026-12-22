@@ -22,9 +22,9 @@ final class MediaRuntime {
         File[] previous=c.getCacheDir().listFiles();
         if(previous!=null)for(File f:previous)if(f.getName().startsWith("review-")&&f.getName().endsWith(".json"))f.delete();
         bin=new File(c.getApplicationInfo().nativeLibraryDir);
-        root=new File(c.getNoBackupFilesDir(),"media-v15");
+        root=new File(c.getNoBackupFilesDir(),android.os.Process.is64Bit()?"media-v15":"media-v15-32");
         for(String name:new String[]{"libpython.so","libffmpeg.so","libffprobe.so","libqjs.so"})
-            if(!new File(bin,name).canExecute())throw new Exception("Missing ARM64 runtime");
+            if(!new File(bin,name).canExecute())throw new Exception("Missing native runtime");
         if(!new File(root,"ready").isFile()){
             if(!root.isDirectory()&&!root.mkdirs())throw new IOException();
             unpack("python");unpack("ffmpeg");

@@ -23,7 +23,7 @@ flags=' '.join(a['value'] for a in attrs if a['name']=='_application_attrs')
 java=out/'data/files/java'
 (java/'MainActivity.java').write_text('package com.my.newproject59; public class MainActivity extends android.app.Activity { protected void onCreate(android.os.Bundle b){super.onCreate(b);'+code+'}}')
 files=list(java.glob('*.java'))
-assert len(files)==6
+assert len(files)==8
 subprocess.run(['java','-jar',ecj,'-1.7','-proc:none','-warn:none','-cp',android,'-d',str(out/'classes')]+list(map(str,files)),check=True)
 classes=list((out/'classes').rglob('*.class'))
 assert classes and all(f.read_bytes()[6:8]==bytes([0,51]) for f in classes)

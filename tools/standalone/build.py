@@ -3,6 +3,9 @@ import json,sys,zipfile,hashlib,stat,io,urllib.request,re
 from pathlib import Path
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad,unpad
+abi=sys.argv[3] if len(sys.argv)>3 else 'arm64-v8a'
+assert abi in ('arm64-v8a','armeabi-v7a','x86','x86_64')
+suffix='' if abi=='arm64-v8a' else '-'+abi
 root=Path(__file__).resolve().parents[2]
 src=root/'src/main/java/com/my/newproject59'
 assets='data/files/assets/'
@@ -12,7 +15,7 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='3.1',sc_ver_code='15')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.0',sc_ver_code='16')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -29,7 +32,7 @@ def add(name,s):
     files['data/files/java/'+name+'.java']=''.join(c if ord(c)<128 else '\\u%04x'%ord(c) for c in s).encode('ascii')
 add('YouTubeFormats',Path(__file__).with_name('YouTubeFormats.java').read_text())
 add('MediaRuntime',Path(__file__).with_name('MediaRuntime.java').read_text())
-add('Links',(src/'Links.java').read_text().replace('if(s.contains("403"))','if(s.contains("output mismatch"))return "Requested tracks or resolution missing. Try another format.";\n        if(s.contains("403"))').replace('String s=String.valueOf','if("Missing ARM64 runtime".equals(e.getMessage()))return "ARM64 libraries unavailable. Check device and native packaging.";\n        String s=String.valueOf'))
+add('Links',(src/'Links.java').read_text().replace('if(s.contains("403"))','if(s.contains("import limit"))return "File too large or insufficient space";if(s.contains("unsupported media"))return "Unsupported or damaged media";if(s.contains("403"))').replace('if(s.contains("403"))','if(s.contains("output mismatch"))return "Requested tracks or resolution missing. Try another format.";\n        if(s.contains("403"))').replace('String s=String.valueOf','if("Missing native runtime".equals(e.getMessage()))return "Native libraries unavailable. Check device and native packaging.";\n        String s=String.valueOf'))
 from dashboard import service
 s=Path(__file__).with_name('FlowActivity.java').read_text()
 s=s.replace('        // GUIDE',Path(__file__).with_name('hybrid.inc').read_text())
@@ -59,7 +62,7 @@ s=s.replace('        message="Saving file',Path(__file__).with_name('verify.inc'
 s=s.replace('if(!tree.isEmpty())return;','if(!tree.isEmpty()){remember(f,uri);return;}')
 s=s.replace('if(cr.update(uri,values,null,null)!=1)throw new IOException();','if(cr.update(uri,values,null,null)!=1)throw new IOException();remember(f,uri);')
 s=s.replace('    void publish(File f)',Path(__file__).with_name('history.inc').read_text()+'    void publish(File f)')
-s=s.replace('String link=urls.get(i);','String link=urls.get(i);')
+
 s=service(s).replace("firstTrack=processing=0","firstTrack=processing=saving=0")
 s=s.replace('final String status=summary+"   ·   "+((SystemClock.elapsedRealtime()-started)/1000)+"s";','long seconds=(SystemClock.elapsedRealtime()-started)/1000;final String status=summary+"   ·   "+(seconds>=60?seconds/60+"m ":"")+seconds%60+"s";')
 s=s[:s.index('    Notification note(')]+Path(__file__).with_name('notification.inc').read_text()+s[s.index('    public int onStartCommand'):]
@@ -78,6 +81,21 @@ s=s.replace('void remember(File f,Uri uri){','void remember(File f,Uri uri){save
 s=s.replace('if(YouTubeFormats.matches(link)){','if(mode==7)mode=4;\n        if(YouTubeFormats.matches(link)){')
 s=s.replace('byte[] block=new byte[65536];int n;', 'long copied=0;int prev=-1;byte[] block=new byte[262144];int n;')
 s=s.replace('out.write(block,0,n);','out.write(block,0,n);copied+=n;int pct=(int)(100L*copied/f.length());if(prev!=pct){prev=pct;stage("Saving file",pct,android.text.format.Formatter.formatFileSize(this,copied)+" of "+android.text.format.Formatter.formatFileSize(this,f.length()));}')
+s=s.replace('    private String format,',Path(__file__).with_name('import.inc').read_text()+'    private String format,')
+s=s.replace('java.util.ArrayList<String> urls=Links.parse(intent.getStringExtra("url"));',"""java.util.ArrayList<String> urls=intent.getStringArrayListExtra("media");
+                boolean importing=urls!=null;
+                if(!importing)urls=Links.parse(intent.getStringExtra("url"));
+                if(urls.isEmpty()||urls.size()>WebMedia.LIMIT)throw new IOException();""")
+s=s.replace("MediaRuntime dl=MediaRuntime.open(Transfer.this);","MediaRuntime dl=null;")
+s=s.replace('String name=download(dl,folder,mode,link,prefix);',"""boolean direct=importing||WebMedia.image(link);
+                        if(!direct&&dl==null)dl=MediaRuntime.open(Transfer.this);
+                        String name=direct?importMedia(link,folder,prefix):download(dl,folder,mode,link,prefix);""")
+s=s.replace('java.net.URI.create(link).getHost()', '(link.startsWith("content://")?"Local media":Uri.parse(link).getHost())')
+s=s.replace('item.put("uri",uri.toString())','item.put("hash",mediaKey).put("uri",uri.toString())')
+s=s.replace('format=selection==7?', 'format=selection==8?"Media":selection==7?')
+
+add('WebMedia',Path(__file__).with_name('WebMedia.java').read_text())
+add('MediaHub',Path(__file__).with_name('MediaHub.java').read_text())
 add('Transfer',s)
 files[assets+'media.pyz']=(root/'src/main/res/raw/ytdlp').read_bytes()
 pins={'library':'579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef','ffmpeg':'0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'}
@@ -86,7 +104,7 @@ for name,pin in pins.items():
     if hashlib.sha256(data).hexdigest()!=pin:raise ValueError('Dependency digest mismatch')
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for n in z.namelist():
-            if not n.startswith('jni/arm64-v8a/') or not n.endswith('.so'):continue
+            if not n.startswith('jni/'+abi+'/') or not n.endswith('.so'):continue
             if n.endswith('.zip.so'):
                 keyname='python' if name=='library' else 'ffmpeg'
                 blob=z.read(n)
@@ -94,5 +112,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Studio-3.1.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-4.0'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)
