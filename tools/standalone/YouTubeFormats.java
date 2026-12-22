@@ -29,7 +29,8 @@ final class YouTubeFormats {
         return mode>=1&&mode<=3?new int[]{0,1080,720,480}[mode]:0;
     }
     static String selector(int mode,int exact){
-        if(mode==4||mode==5)return "ba/b";
+        if(mode==7||mode==5)return "ba[ext=m4a]/ba/b";
+        if(mode==4)return "ba/b";
         String filter="";
         if(exact>0)filter="[height="+exact+"]";
 
@@ -38,8 +39,9 @@ final class YouTubeFormats {
     static void apply(MediaRuntime.Request req,int mode,int exact){
 
         req.addOption("-f",selector(mode,exact));
-        if(mode==4||mode==5){
-            req.addOption("-x").addOption("--audio-format",mode==4?"mp3":"m4a");
+        if(mode==4||mode==5||mode==7){
+            req.addOption("-x").addOption("--audio-format",mode==5?"m4a":"mp3");
+            if(mode==7)req.addOption("--audio-quality","160K","--postprocessor-args","ExtractAudio+ffmpeg_o:-compression_level 7");
             if(mode==4)req.addOption("--audio-quality","0");
         }else{
             int limit=exact>0?0:cap(mode);

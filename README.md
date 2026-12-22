@@ -1,6 +1,12 @@
-# FlowSave Studio 3.0
+# FlowSave Studio 3.1
 
 Independent Android downloader for media you own or have permission to save. No Snaptube account, server, API, tracking or stored credentials. This is an experimental test build.
+
+## Version 3.1
+
+Choose M4A to prefer existing audio streams in that format. Other sources can still require conversion. Fast MP3 uses 160 kbps and a lower encoder effort. High quality retains the existing YouTube VBR setting. Music defaults to Fast MP3 unless an audio preset is configured. Submitting the review sheet allows its active lookup to finish and be reused. Extractor cache files live in Android app cache storage.
+
+A single host run on a 120-second stereo AAC fixture took 2.43 s for HQ MP3, 1.80 s for Fast MP3 and 1.00 s for M4A. The latter matched the input bytes. These timings include engine startup with local metadata and exclude network access. Test notification actions, navigation and transfer performance on hardware before distribution.
 
 ## Web companion and ads
 
@@ -24,19 +30,19 @@ The app prepares local runtime files in the background on launch. After confirma
 
 ## YouTube format review
 
-Paste a single public HTTPS link for a video you may save. Audio and MP4 presets are immediately selectable. The independent size lookup stops on dismissal or after 60 seconds. Downloads still require source access and first-run setup. Quality caps use the shorter edge and are checked before saving. Choose quality queries the source for its advertised video sizes. Select a specific MP4 resolution, highest available, Classic MP3 or M4A. The number for vertical video denotes its short edge. Multi-link batches retain the shared quality presets. The YouTube path no longer falls back to an audio-only file on a video request. MediaExtractor checks output tracks and selected height before publishing. Other hosts retain the existing format selection.
+Paste a single public HTTPS link for a video you may save. Audio and MP4 presets are immediately selectable. The independent size lookup stops on dismissal without submission or after 90 seconds. Downloads still require source access and first-run setup. Quality caps use the shorter edge and are checked before saving. Choose quality queries the source for its advertised video sizes. Select a specific MP4 resolution, highest available, MP3 or M4A. The number for vertical video denotes its short edge. Multi-link batches retain the shared quality presets. The YouTube path no longer falls back to an audio-only file on a video request. MediaExtractor checks output tracks and selected height before publishing. Other hosts retain the existing format selection.
 
 A host test with a vertical Short returned six sizes through 720 x 1280. The source denied both audio and video media requests with HTTP 403. The bundled selector with local split-track fixtures produced H.264 and AAC at 480 x 854 (480p preset) and 720 x 1280 (exact selection), plus an audio-only MP3. Android device operation remains unverified.
 
 ## Single Sketchware project
 
-Import FlowSave-Studio-3.0.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+Import FlowSave-Studio-3.1.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
 
-Paste an authorized direct media link and tap Quick save. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select Classic MP3 for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
+Paste an authorized direct media link and tap Quick save. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select MP3 · Fast or MP3 · High quality for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
 
-To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-3.0.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-3.1.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
 
-The 3.0 archive was unpacked, compiled in a minimal launcher harness (69 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
+The 3.1 archive was unpacked, compiled in a minimal launcher harness (69 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
 
 ## Previous 1.4 companion edition
 

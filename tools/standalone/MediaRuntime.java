@@ -131,7 +131,7 @@ final class MediaRuntime {
         boolean scan=listener==null;
         String result="";
         List<String> args=new ArrayList<String>();
-        Collections.addAll(args,bin+"/libpython.so",root+"/media.pyz","--ignore-config","--no-cache-dir","--newline",
+        Collections.addAll(args,bin+"/libpython.so",root+"/media.pyz","--ignore-config","--cache-dir",new File(context.getCacheDir(),"media-tools").getAbsolutePath(),"--newline",
             "--js-runtimes","quickjs:"+bin+"/libqjs.so","--ffmpeg-location",bin+"/libffmpeg.so");
         args.addAll(request.args);
         if(snapshot==null){args.add("--");args.add(request.url);}
@@ -147,7 +147,7 @@ final class MediaRuntime {
         Scan job=scan?(Scan)request:null;
         if(scan&&(job.stopped||Transfer.busy))throw new InterruptedException();
         Process p=builder.start();
-        if(scan)job.attach(p);else current=p;
+        current=p;if(scan)job.attach(p);
         String error="";
         try(BufferedReader lines=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){
             if(Transfer.cancelled)throw new InterruptedException();
@@ -160,7 +160,7 @@ final class MediaRuntime {
             }
             if(p.waitFor()!=0)throw new Exception(error);
             return result;
-        }finally{if(scan)job.child=null;else current=null;p.destroy();}
+        }finally{if(scan)job.child=null;current=null;p.destroy();}
     }
     static void event(String line,Listener listener){
         Matcher m=progress.matcher(line);

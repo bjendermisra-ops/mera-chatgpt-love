@@ -12,7 +12,7 @@ def read(x):return unpad(AES.new(key,AES.MODE_CBC,key).decrypt(x),16).decode()
 with zipfile.ZipFile(sys.argv[1]) as z: files={n:z.read(n) for n in z.namelist()}
 project=json.loads(read(files['project']))
 assert project['my_sc_pkg_name']=='com.my.newproject59' and not read(files['data/logic']).strip()
-project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='3.0',sc_ver_code='14')
+project.update(my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='3.1',sc_ver_code='15')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -54,13 +54,31 @@ s=s.replace('folder.listFiles(f->f.isFile()', 'folder.listFiles(new FileFilter()
 s=s.replace('new MediaRuntime(Transfer.this)','MediaRuntime.open(Transfer.this)')
 s=s.replace('    private String tree=', '    private int exactHeight;\n    private String tree=')
 s=s.replace('        tree=intent.getStringExtra', '        exactHeight=intent.getIntExtra("exactHeight",0);\n        tree=intent.getStringExtra')
-s=s.replace('        if(mode==6) req', '        if(YouTubeFormats.matches(link))YouTubeFormats.apply(req,mode,exactHeight);\n        else if(mode==6) req')
+s=s.replace('        if(mode==6) req', '        if(mode==7||mode==5||YouTubeFormats.matches(link))YouTubeFormats.apply(req,mode,exactHeight);\n        else if(mode==6) req')
 s=s.replace('        message="Saving file',Path(__file__).with_name('verify.inc').read_text()+'        message="Saving file')
 s=s.replace('if(!tree.isEmpty())return;','if(!tree.isEmpty()){remember(f,uri);return;}')
 s=s.replace('if(cr.update(uri,values,null,null)!=1)throw new IOException();','if(cr.update(uri,values,null,null)!=1)throw new IOException();remember(f,uri);')
 s=s.replace('    void publish(File f)',Path(__file__).with_name('history.inc').read_text()+'    void publish(File f)')
 s=s.replace('String link=urls.get(i);','String link=urls.get(i);')
-add('Transfer',service(s))
+s=service(s).replace("firstTrack=processing=0","firstTrack=processing=saving=0")
+s=s.replace('final String status=summary+"   ·   "+((SystemClock.elapsedRealtime()-started)/1000)+"s";','long seconds=(SystemClock.elapsedRealtime()-started)/1000;final String status=summary+"   ·   "+(seconds>=60?seconds/60+"m ":"")+seconds%60+"s";')
+s=s[:s.index('    Notification note(')]+Path(__file__).with_name('notification.inc').read_text()+s[s.index('    public int onStartCommand'):]
+s=s.replace('        if(busy)return START_NOT_STICKY;',"""        if(intent==null||"stop".equals(intent.getAction())){
+            if(!busy)stopSelf();
+            else if(intent!=null&&intent.getLongExtra("job",-1)==started)cancel();
+            return START_NOT_STICKY;
+        }
+        if(busy)return START_NOT_STICKY;
+        int selection=intent.getIntExtra("mode",0);
+        format=selection==7?"MP3 · 160 kbps":selection==4?"MP3 · HQ":selection==5?"M4A":selection==6?"MP4":"Media";
+        count=total=0;""")
+s=s.replace('int mode=intent','total=urls.size();int mode=intent').replace('saved++;','saved++;count=saved;')
+s=s.replace('void remember(File f,Uri uri){','void remember(File f,Uri uri){savedName=f.getName();savedBytes=f.length();')
+
+s=s.replace('if(YouTubeFormats.matches(link)){','if(mode==7)mode=4;\n        if(YouTubeFormats.matches(link)){')
+s=s.replace('byte[] block=new byte[65536];int n;', 'long copied=0;int prev=-1;byte[] block=new byte[262144];int n;')
+s=s.replace('out.write(block,0,n);','out.write(block,0,n);copied+=n;int pct=(int)(100L*copied/f.length());if(prev!=pct){prev=pct;stage("Saving file",pct,android.text.format.Formatter.formatFileSize(this,copied)+" of "+android.text.format.Formatter.formatFileSize(this,f.length()));}')
+add('Transfer',s)
 files[assets+'media.pyz']=(root/'src/main/res/raw/ytdlp').read_bytes()
 pins={'library':'579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef','ffmpeg':'0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49'}
 for name,pin in pins.items():
@@ -76,5 +94,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Studio-3.0.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-3.1.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

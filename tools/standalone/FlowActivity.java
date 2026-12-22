@@ -33,10 +33,17 @@ public class FlowActivity extends Activity {
         if(state!=null){
             home.input.setText(state.getString("draft",""));home.tab=state.getInt("tab");home.page(state.getInt("page"));
         }
+        if(state==null&&"flowsave.library".equals(getIntent().getAction()))home.page(1);
         if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
             final String text=getIntent().getStringExtra(Intent.EXTRA_TEXT);
             if(text!=null)home.root.post(new Runnable(){public void run(){if(!isDestroyed()&&!isFinishing())home.paste(text);}});
         }
+    }
+    protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);
+        if(home.sheet!=null)home.sheet.dismiss();
+        home.tab=0;home.page("flowsave.library".equals(intent.getAction())?1:0);
+        if(Intent.ACTION_SEND.equals(intent.getAction())&&intent.getStringExtra(Intent.EXTRA_TEXT)!=null)home.paste(intent.getStringExtra(Intent.EXTRA_TEXT));
     }
     protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
@@ -84,7 +91,7 @@ public class FlowActivity extends Activity {
             white=dark?0xfffafafa:0xff181922;muted=dark?0xffb6bac6:0xff626575;
             ink=dark?0xff101115:0xffffffff;card=dark?0xff1e2028:0xfff5f6f9;line=dark?0xff333640:0xffe8e9ee;
             accent=dark?mint:0xff855400;
-            mode=Math.max(0,Math.min(6,prefs.getInt("format",0)));
+            mode=Math.max(0,Math.min(7,prefs.getInt("format",0)));
             root=col();stack=col();nav=row();scroll=new ScrollView(a);
         }
         String tr(String en,String hindi){return hi?hindi:en;}
@@ -129,7 +136,7 @@ public class FlowActivity extends Activity {
             root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
             scroll.setVerticalScrollBarEnabled(false);scroll.addView(stack);
             stack.setPadding(dp(18),dp(6),dp(18),dp(24));
-            divider(root);root.addView(nav,-1,-2);
+            divider(root);nav.setPadding(dp(8),dp(2),dp(8),dp(2));nav.setBaselineAligned(false);root.addView(nav,-1,-2);
             a.setContentView(root);
             page(0);
             final Context app=a.getApplicationContext();
@@ -154,7 +161,9 @@ public class FlowActivity extends Activity {
             for(int j=0;j<3;j++){
                 final int n=j;LinearLayout tile=col();tile.setGravity(Gravity.CENTER);tile.setPadding(0,dp(7),0,dp(8));
                 View ic=icon(j,j==page?black:muted);if(page==j)ic.setBackground(box(mint,18));tile.addView(ic,dp(57),dp(31));
-                TextView t=text(items[j],12,j==page?white:muted,true);tile.addView(t);
+                TextView t=text(items[j],12,j==page?white:muted,true);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setIncludeFontPadding(true);
+                t.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                tile.addView(t,-1,dp(24));tile.setSelected(page==j);
                 tap(tile,new Runnable(){public void run(){if(n==0)tab=0;page(n);}});flex(nav,tile);
             }
             if(page==0)home();else if(page==1)library();else settings();
@@ -218,7 +227,7 @@ public class FlowActivity extends Activity {
                 public void afterTextChanged(android.text.Editable s){fast.setText(s.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));}
             });
             fast.setText(input.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));
-            label(stack,tr("Quick save","सीधे सेव करें")+"  ·  "+formats()[tab==2?4:mode],13,muted,9);
+            label(stack,tr("Quick save","सीधे सेव करें")+"  ·  "+formats()[tab==2?(mode==4||mode==5?mode:7):mode],13,muted,9);
             if(tab==0){
                 label(stack,tr("Shortcuts","शॉर्टकट"),19,white,22);
                 LinearLayout icons=row();add(stack,icons,12);
@@ -265,10 +274,10 @@ public class FlowActivity extends Activity {
             if(!quick&&!v.toLowerCase(Locale.ROOT).contains("https://")){
                 launch("https://"+(tab==2?"music.youtube.com/search?q=":"www.youtube.com/results?search_query=")+Uri.encode(v));return;
             }
-            try{String batch=android.text.TextUtils.join("\n",Links.parse(v));if(quick)begin(batch,tab==2?4:mode,0);else review(batch);}
+            try{String batch=android.text.TextUtils.join("\n",Links.parse(v));if(quick)begin(batch,tab==2?(mode==4||mode==5?mode:7):mode,0);else review(batch);}
             catch(Exception e){toast("Check your HTTPS links (up to 10).");}
         }
-        String[] formats(){return new String[]{"Best available","Up to 1080p","Up to 720p","Up to 480p","MP3","M4A","MP4"};}
+        String[] formats(){return new String[]{"Best available","Up to 1080p","Up to 720p","Up to 480p","MP3 · High quality","M4A","MP4","MP3 · Fast 160 kbps"};}
         void begin(String links,int choice,int exact){
             if(Transfer.busy||pending>SystemClock.elapsedRealtime()){toast("A download is already running");return;}
             if(Build.VERSION.SDK_INT<29){toast("Android 10 or newer required");return;}
@@ -448,7 +457,7 @@ public class FlowActivity extends Activity {
             final java.util.ArrayList<String> links=Links.parse(batch);
             if(sheet!=null)sheet.dismiss();
             final String link=links.get(0);
-            final boolean one=links.size()==1;
+            final boolean one=links.size()==1;final boolean[] submitted={false};
             final Dialog d=new Dialog(a,dark?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar);
             sheet=d;
             final LinearLayout panel=col();panel.setBackground(box(ink,25));panel.setPadding(dp(19),dp(12),dp(19),dp(18));
@@ -468,9 +477,10 @@ public class FlowActivity extends Activity {
             if(compact){preview.setVisibility(View.GONE);head.setPadding(0,0,0,0);}
             label(body,tr("Audio","ऑडियो"),14,muted,14);
             final RadioGroup g=new RadioGroup(a);
-            final int sel=tab==2?4:mode;
-            radio(g,104,"MP3    ·    Audio only",sel==4);
-            radio(g,105,"M4A    ·    Audio only",sel==5);
+            final int sel=tab==2?(mode==4||mode==5?mode:7):mode;
+            radio(g,107,"MP3    ·    Fast   /   160 kbps",sel==7);
+            radio(g,104,"MP3    ·    High quality",sel==4);
+            radio(g,105,"M4A    ·    Fastest if AAC available",sel==5);
             label(g,tr("Video","वीडियो"),14,muted,12);
             radio(g,100,one&&YouTubeFormats.matches(link)?"MP4    ·    Highest available":"Best available",sel==0);
             radio(g,106,"MP4    ·    Video",sel==6);
@@ -478,15 +488,15 @@ public class FlowActivity extends Activity {
             add(body,g,0);
             label(panel,tr("Save to   ","फ़ोल्डर   ")+location(),12,muted,7).setMaxLines(1);
             add(panel,button(tr("Download","डाउनलोड"),true,new Runnable(){public void run(){
-                int id=g.getCheckedRadioButtonId();int exact=id>=10000?id-10000:0;d.dismiss();begin(batch,exact>0?6:id-100,exact);
+                int id=g.getCheckedRadioButtonId();int exact=id>=10000?id-10000:0;submitted[0]=one;d.dismiss();begin(batch,exact>0?6:id-100,exact);
             }}),12);
             d.setContentView(panel);d.show();Window w=d.getWindow();w.setBackgroundDrawable(new ColorDrawable(0));w.setGravity(Gravity.BOTTOM);w.setLayout(-1,-2);
             if(!one)return;
             Transfer.cancelled=false;
             final MediaRuntime.Scan scan=new MediaRuntime.Scan(link);
             final Runnable timeout=new Runnable(){public void run(){scan.run();meta.setText("Use a preset or try later");}};
-            root.postDelayed(timeout,45000);
-            d.setOnDismissListener(new DialogInterface.OnDismissListener(){public void onDismiss(DialogInterface z){root.removeCallbacks(timeout);scan.run();if(sheet==d)sheet=null;}});
+            root.postDelayed(timeout,90000);
+            d.setOnDismissListener(new DialogInterface.OnDismissListener(){public void onDismiss(DialogInterface z){if(!submitted[0]){root.removeCallbacks(timeout);scan.run();}if(sheet==d)sheet=null;}});
             new Thread(new Runnable(){public void run(){
                 try{
                     final JSONObject data=new JSONObject(MediaRuntime.open(a).probe(scan));
@@ -503,7 +513,7 @@ public class FlowActivity extends Activity {
                         name.setText(title);
                         meta.setText(Uri.parse(link).getHost()+(sec>0?String.format(Locale.ROOT,"   ·   %d:%02d",sec/60,sec%60):"")+(bytes>0?"   ·   ~"+android.text.format.Formatter.formatFileSize(a,bytes):""));
                         if(YouTubeFormats.matches(link)&&!sizes.isEmpty()){
-                            int idx=4;
+                            int idx=5;
                             for(java.util.Map.Entry<Integer,Integer> entry:sizes.entrySet()){
                                 int h=entry.getValue(),edge=entry.getKey();
                                 radio(g,10000+h,"MP4    ·    "+edge+"p"+(h!=edge?"   "+edge+" × "+h:"")+hints.get(h),false);
