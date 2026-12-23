@@ -1,6 +1,10 @@
-# FlowSave Studio 5.2
+# FlowSave Studio 5.3
 
 Independent Android downloader for media you own or have permission to save. Home uses Unity test ads. Guide ads require explicit consent. Media processing runs on the device. This is an experimental test build.
+
+## Version 5.3 – Startup recovery
+
+Home polls Unity's initialization state during foreground checks. A 45-second soft timeout permits a late success callback, retains the last issue, and schedules retries with backoff. The diagnostics dialog refreshes while open and reports the current network, important runtime classes and AndroidX provider. A failed SDK start collapses the empty banner. The SWB requires SketchwareX to resolve AndroidX, Kotlin and other Unity dependencies. The standalone test APK uses an independent .adcheck application ID and a test certificate. Neither build is intended for paid impressions. Confirm availability on a device using Settings > Ad diagnostics and Preview test interstitial.
 
 ## Version 5.2 – SketchwareX test build
 

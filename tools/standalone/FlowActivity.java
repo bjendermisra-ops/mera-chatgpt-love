@@ -69,7 +69,7 @@ public class FlowActivity extends Activity {
     }
     protected void onDestroy(){
         if(home!=null){
-            home.disposed=true;home.adHandler.removeCallbacksAndMessages(null);home.dropBanner();home.root.removeCallbacks(home.watch);home.releasePlacement();
+            home.disposed=true;if(home.liveInfo!=null)home.liveInfo.dismiss();home.adHandler.removeCallbacksAndMessages(null);home.dropBanner();home.root.removeCallbacks(home.watch);home.releasePlacement();
             if(home.viewer!=null)home.viewer.dismiss();
             if(home.guide!=null)home.guide.dismiss();
             if(home.sheet!=null)home.sheet.dismiss();
@@ -338,7 +338,7 @@ public class FlowActivity extends Activity {
                     if(page!=0)toast(Transfer.message);
                     if(offerEligible)completionOffer();
                 }
-                active=running;offerEligible=running&&!paused;tickAds();
+                active=running;offerEligible=running&&!paused;tickAds();updateStatus();
                 if(progress!=null){
                     String msg=busy&&Transfer.cancelled?"Stopping…":Transfer.message;
                     boolean finished=!running&&!"Ready".equals(msg);

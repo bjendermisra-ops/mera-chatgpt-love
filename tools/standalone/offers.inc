@@ -39,7 +39,51 @@
             String msg=error.getMessage();
             return error.getClass().getSimpleName()+(msg==null?"":" "+msg.substring(0,Math.min(160,msg.length())));
         }
+        String lastIssue="None";
+        long initAt;
+        TextView liveSummary;
+        AlertDialog liveInfo;
+        static String integrationCheck(Activity activity){
+            StringBuilder missing=new StringBuilder();
+            for(String type:new String[]{"kotlin.Unit","kotlinx.coroutines.Job","androidx.startup.AppInitializer","androidx.lifecycle.ProcessLifecycleOwner","androidx.datastore.core.DataStore","androidx.work.WorkManager","okhttp3.OkHttpClient","com.google.protobuf.GeneratedMessageLite","androidx.webkit.WebViewCompat"}){
+                try{Class.forName(type,false,activity.getClassLoader());}
+                catch(ClassNotFoundException e){missing.append(" "+type);}
+                catch(LinkageError e){missing.append(" "+type);}
+            }
+            try{activity.getPackageManager().getActivityInfo(new ComponentName(activity,"com.unity3d.ads.adplayer.FullScreenWebViewDisplay"),0);}
+            catch(Exception e){missing.append(" Unity fullscreen activity");}
+            try{if(activity.getPackageManager().resolveContentProvider(activity.getPackageName()+".androidx-startup",0)==null)missing.append(" AndroidX provider");}
+            catch(Exception e){missing.append(" AndroidX check");}
+            return missing.length()==0?"Key classes present":"Missing:"+missing;
+        }
+        String integration="Checking";
+        String connectivity(){
+            try{
+                android.net.ConnectivityManager m=(android.net.ConnectivityManager)a.getSystemService(Context.CONNECTIVITY_SERVICE);
+                android.net.NetworkCapabilities c=m.getNetworkCapabilities(m.getActiveNetwork());
+                if(c==null)return "No network";
+                return c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)?"Online":"Not validated";
+            }catch(Exception e){return "Unknown";}
+        }
+        String statusText(){
+            long now=SystemClock.elapsedRealtime();
+            return sdkState+(initializing?" ("+Math.max(0,(now-initAt)/1000)+"s)":!sdkReady&&initRetry>now?" · retry in "+((initRetry-now+999)/1000)+"s":"");
+        }
+        void updateStatus(){
+            if(liveSummary!=null&&page==2)liveSummary.setText("Unity · Test · "+statusText());
+            if(liveInfo!=null&&liveInfo.isShowing())liveInfo.setMessage("Unity 4.22 · Test · "+GAME+"\n"+statusText()+"\nNetwork: "+connectivity()+"\nSDK: "+integration+"\nLast issue: "+lastIssue+"\nBanner: "+bannerState+"\nInterstitial: "+inter.state+"\nReward: "+reward.state+"\nSuccessful batches: "+prefs.getInt(OFFER_COUNT,0)+"/3\nMonetag Home: "+delivery);
+        }
+        void checkSdk(){
+            if("Checking".equals(integration)){
+                integration="Checking package";
+                new Thread(new Runnable(){public void run(){
+                    final String report=integrationCheck(a);
+                    adHandler.post(new Runnable(){public void run(){if(!disposed){integration=report;updateStatus();}}});
+                }},"ads-diagnostics").start();
+            }
+        }
         void initialized(){
+            if(disposed||sdkReady)return;
             initializing=false;sdkReady=true;initFailures=0;sdkState="Ready · "+UnityAds.getVersion();
             if(bannerFrame!=null)bannerFrame.setVisibility(View.INVISIBLE);
             releasePlacement();tickAds();
@@ -49,8 +93,14 @@
             long now=SystemClock.elapsedRealtime();
             if(showing&&now>=showDeadline&&a.hasWindowFocus()){showing=false;showSeq++;}
             if(prefs.getInt(HOME_ADS,0)==-1||adBreak()||showing||guide!=null||placementDialog!=null)return;
+            checkSdk();
             if(!sdkReady){
-                if(!initializing&&now>=initRetry)initUnity();
+                try{if(UnityAds.isInitialized()){initialized();return;}}
+                catch(LinkageError ignored){}catch(RuntimeException ignored){}
+                if(!initializing&&now>=initRetry){
+                    if("No network".equals(connectivity())){sdkState="Waiting for network";return;}
+                    initUnity();
+                }
                 return;
             }
             if(!Transfer.busy){inter.preload(now);reward.preload(now);}
@@ -62,24 +112,26 @@
                 &&bannerFrame.getWidth()>=dp(320)&&bannerFrame.isAttachedToWindow())loadBanner();
         }
         void initFailure(String msg){
-            initializing=false;sdkState=msg;initRetry=SystemClock.elapsedRealtime()+retryDelay(initFailures++);
+            initializing=false;lastIssue=msg;sdkState=msg;initRetry=SystemClock.elapsedRealtime()+retryDelay(initFailures++);
             if(bannerFrame!=null)bannerFrame.setVisibility(View.GONE);if(placement!=null&&homeWeb==null)renderSlot();
         }
         void initUnity(){
-            final int seq=++initSeq;initializing=true;sdkState="Connecting";
+            final int seq=++initSeq;initializing=true;initAt=SystemClock.elapsedRealtime();sdkState="Connecting";
             try{
                 if(UnityAds.isInitialized()){initialized();return;}
-                UnityAds.initialize(a.getApplicationContext(),GAME,TEST_MODE,new IUnityAdsInitializationListener(){
+                UnityAds.initialize(a,GAME,TEST_MODE,new IUnityAdsInitializationListener(){
                     public void onInitializationComplete(){adHandler.post(new Runnable(){public void run(){
-                        if(!disposed&&seq==initSeq&&initializing)initialized();
+                        if(!disposed&&!sdkReady)initialized();
                     }});}
                     public void onInitializationFailed(final UnityAds.UnityAdsInitializationError error,final String message){
                         adHandler.post(new Runnable(){public void run(){
-                            if(!disposed&&seq==initSeq&&initializing)initFailure(error+" "+message);
+                            if(!disposed&&!sdkReady&&seq==initSeq)initFailure(error+" "+message);
                         }});
                     }
                 });
-                adHandler.postDelayed(new Runnable(){public void run(){if(initializing&&seq==initSeq)initFailure("Init timeout");}},22000L);
+                adHandler.postDelayed(new Runnable(){public void run(){if(!disposed&&initializing&&seq==initSeq&&!sdkReady){
+                    if(UnityAds.isInitialized())initialized();else initFailure("No SDK callback after 45s");
+                }}},45000L);
             }catch(Exception e){initFailure("Check Unity SDK: "+reason(e));}
             catch(LinkageError e){initFailure("Dependency: "+reason(e));}
         }
@@ -186,8 +238,17 @@
                 if(!inter.ready()||!safeAdBreak()){tickAds();toast("Not ready: "+sdkState+" / "+inter.state);return;}
                 inter.show();
             }});
-            option(tr("Ad diagnostics","विज्ञापन स्थिति"),"Unity · "+(TEST_MODE?"Test":"Production")+" · "+sdkState,new Runnable(){public void run(){
-                alert().setTitle("Ad diagnostics").setMessage("Unity: "+sdkState+"\nBanner: "+bannerState+"\nInterstitial: "+inter.state+"\nReward: "+reward.state+"\nSuccessful batches: "+prefs.getInt(OFFER_COUNT,0)+"/3\nMonetag Home: "+delivery).setPositiveButton("OK",null).show();
+            liveSummary=label(stack,"Unity · Test · "+statusText(),13,muted,14);
+            option(tr("Ad diagnostics","विज्ञापन स्थिति"),"Live connection and dependency check",new Runnable(){public void run(){
+                liveInfo=alert().setTitle("Ad diagnostics").setMessage("Checking").setNeutralButton("Retry",new DialogInterface.OnClickListener(){
+                    public void onClick(DialogInterface dialog,int which){
+                        if(!initializing&&!sdkReady)initRetry=0;
+                        if(!inter.ready())inter.retry=0;
+                        if(!reward.ready())reward.retry=0;
+                        bannerRetry=0;tickAds();updateStatus();
+                    }
+                }).setPositiveButton("OK",null).show();
+                updateStatus();
             }});
         }
 
@@ -232,7 +293,7 @@
         void homeSlot(){
             if(adBreak()||prefs.getInt(HOME_ADS,0)==-1)return;
             bannerFrame=new FrameLayout(a);
-            bannerFrame.setVisibility(View.INVISIBLE);
+            bannerFrame.setVisibility(sdkReady?View.INVISIBLE:View.GONE);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));lp.topMargin=dp(20);lp.leftMargin=lp.rightMargin=-dp(18);stack.addView(bannerFrame,lp);
             if(sdkReady)return;
             placement=col();placement.setVisibility(View.GONE);add(stack,placement,16);
