@@ -59,7 +59,7 @@ public class FlowActivity extends Activity {
         if(home.page!=0||home.tab!=0){home.tab=0;home.page(0);}else super.onBackPressed();
     }
     protected void onResume(){super.onResume();if(home!=null){home.paused=false;if(home.page==3&&(home.hub.refresh||home.hub.installed()!=home.hub.lastMask)){home.hub.refresh=false;home.page(3);};home.watch.run();}}
-    protected void onPause(){if(home!=null){home.paused=true;if(home.playback!=null)home.playback.pause();home.root.removeCallbacks(home.watch);}super.onPause();}
+    protected void onPause(){if(home!=null){home.paused=true;home.offerEligible=false;if(home.playback!=null)home.playback.pause();home.root.removeCallbacks(home.watch);}super.onPause();}
     public void onTrimMemory(int level){
         super.onTrimMemory(level);if(home!=null&&level>=10)home.cache.evictAll();
     }
@@ -93,7 +93,7 @@ public class FlowActivity extends Activity {
         int page,tab,mode,filter,historyPage;
         String draft="";
         long pending;
-        boolean active;
+        boolean active,offerEligible;
         Home(FlowActivity activity){
             a=activity;
             ActivityManager am=(ActivityManager)a.getSystemService(Context.ACTIVITY_SERVICE);
@@ -172,7 +172,7 @@ public class FlowActivity extends Activity {
         }
         void page(int next){
             if(input!=null){draft=input.getText().toString();input=null;}
-            hub.leave();images.getQueue().clear();page=next;sponsor=null;offerAction=null;stack.removeAllViews();nav.removeAllViews();progress=null;
+            hub.leave();images.getQueue().clear();page=next;sponsor=null;stack.removeAllViews();nav.removeAllViews();progress=null;
             String[] items={tr("Home","होम"),tr("Library","लाइब्रेरी"),tr("Settings","सेटिंग्स"),tr("Status","स्टेटस"),tr("Tools","टूल्स")};
             for(int j:new int[]{0,3,1,4,2}){
                 final int n=j;LinearLayout tile=col();tile.setGravity(Gravity.CENTER);tile.setPadding(0,dp(7),0,dp(8));
@@ -238,12 +238,7 @@ public class FlowActivity extends Activity {
             actions.addView(new View(a),dp(10),1);
             final TextView fast=button("",true,new Runnable(){public void run(){submit(true);}});
             flex(actions,fast);
-            input.addTextChangedListener(new android.text.TextWatcher(){
-                public void beforeTextChanged(CharSequence s,int st,int n,int after){}
-                public void onTextChanged(CharSequence s,int st,int before,int n){}
-                public void afterTextChanged(android.text.Editable s){updateOfferLabel();fast.setText(s.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));}
-            });
-            fast.setText(input.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));
+            fast.setText(tr("Download ↓","डाउनलोड ↓"));
             label(stack,tr("Quick save","सीधे सेव करें")+"  ·  "+formats()[tab==2?(mode==4||mode==5?mode:7):mode],13,muted,9);
             if(tab==0){
                 label(stack,shortcutTitle(),19,white,22);
@@ -253,7 +248,7 @@ public class FlowActivity extends Activity {
                 recent(2);
             }else if(tab==1){
                 label(stack,tr("Search opens YouTube. Share a video back to FlowSave to see its formats.","खोज YouTube में खुलेगी। वीडियो को FlowSave पर शेयर करें।"),15,muted,20);site(0);
-            }else{label(stack,tr("Search opens YouTube Music. Quick save uses MP3.","खोज YouTube Music में खुलेगी। गाने MP3 में सेव होंगे।"),15,muted,18);site(5);site(10);recent(3);}
+            }else{label(stack,tr("Search opens YouTube Music. Download uses MP3.","खोज YouTube Music में खुलेगी। गाने MP3 में सेव होंगे।"),15,muted,18);site(5);site(10);recent(3);}
             label(stack,tr("Save only media you own or have permission to download.","केवल अपनी या अनुमति वाली मीडिया सेव करें।"),12,muted,16);
         }
         Bitmap brands;
@@ -312,8 +307,8 @@ public class FlowActivity extends Activity {
             catch(Exception e){toast("Check your HTTPS links (up to 10).");}
         }
         String[] formats(){return new String[]{"Best available","Up to 1080p","Up to 720p","Up to 480p","MP3 · High quality","M4A","MP4","MP3 · Fast 160 kbps"};}
-        void begin(String links,int choice,int exact){startSave(links,choice,exact,false);}
-        boolean startSave(String links,int choice,int exact,boolean withOffer){
+        void begin(String links,int choice,int exact){startSave(links,choice,exact);}
+        boolean startSave(String links,int choice,int exact){
             if(Transfer.busy||pending>SystemClock.elapsedRealtime()){toast("A download is already running");return false;}
             if(Build.VERSION.SDK_INT<29){toast("Android 10 or newer required");return false;}
             try{
@@ -321,7 +316,7 @@ public class FlowActivity extends Activity {
                 pending=SystemClock.elapsedRealtime()+5000;
                 if(page!=0||tab==3){tab=0;page(0);}
                 scroll.scrollTo(0,0);watch.run();
-                if(!withOffer)notifications();
+                notifications();
                 return true;
             }catch(Exception e){toast("Unable to start transfer");return false;}
         }
@@ -337,8 +332,9 @@ public class FlowActivity extends Activity {
                     if(pending!=0&&Transfer.started>=pending-5000)pending=0;
                     if(page==1){historyPage=0;filter=0;}if(page<2&&sheet==null)page(page);
                     if(page!=0)toast(Transfer.message);
+                    if(offerEligible)completionOffer();
                 }
-                active=running;refreshOffer();
+                active=running;offerEligible=running&&!paused;refreshOffer();
                 if(progress!=null){
                     String msg=busy&&Transfer.cancelled?"Stopping…":Transfer.message;
                     boolean finished=!running&&!"Ready".equals(msg);

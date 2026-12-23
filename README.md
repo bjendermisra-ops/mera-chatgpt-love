@@ -1,6 +1,12 @@
-# FlowSave Studio 4.8
+# FlowSave Studio 4.9
 
 Independent Android downloader for media you own or have permission to save. The download tool is ad-free. Guide ads require explicit consent. Media processing runs on the device. This is an experimental test build.
+
+## Version 4.9
+
+One Download button starts the foreground transfer. A native sponsor card under Shortcuts and a dismissible completion dialog link to the supplied external SmartLink only on explicit offer selection. These local views do not generate paid network impressions. Every fourth fully successful online batch containing new media is eligible while Home is active. Opening or dismissing an offer suppresses both placements for 30 minutes. No pending popup on resume.
+
+After opt-in, the web guide homepage rotates In-Page Push and Vignette based on the last successful tag load. Both guides share a 30-minute browser cooldown. These are website tags, not an Android ad SDK. Verify provider approval, final creatives and device behavior before release.
 
 ## Version 4.8
 
