@@ -1,6 +1,6 @@
 # FlowSave Studio 4.4
 
-Independent Android downloader for media you own or have permission to save. The optional web guide uses consent-based ad placements. Media processing runs on the device. This is an experimental test build.
+Independent Android downloader for media you own or have permission to save. Ads are disabled across the web companion and Android guides. Media processing runs on the device. This is an experimental test build.
 
 ## Version 4.4
 
@@ -46,11 +46,9 @@ Choose M4A to prefer existing audio streams in that format. Other sources can st
 
 A single host run on a 120-second stereo AAC fixture took 2.43 s for HQ MP3, 1.80 s for Fast MP3 and 1.00 s for M4A. The latter matched the input bytes. These timings include engine startup with local metadata and exclude network access. Test notification actions, navigation and transfer performance on hardware before distribution.
 
-## Web companion and ads
+## Web companion
 
-The production origin is https://flowsave-web-gilt.vercel.app and Vercel publishes only the web folder. The input tool lives at /save.html and runs without ad scripts. The optional formats guide opens the homepage (In-Page Push 12531434). The saved files guide opens /saved.html (Vignette 12531435). These are user-initiated guide pages, with no automatic opens on download or background reloads. Ad preferences are local to the browser or WebView. No test placements ship in this project.
-
-Ad delivery depends on the network, approval, consent, third-party cookie settings and inventory. Confirm eligibility of WebView traffic with the network before commercial distribution. Test with blocked third-party requests during development. Never generate artificial impressions or clicks. To roll back both placements, revert the web changes or remove the placements.js script references and hide the consent UI.
+The guides at https://flowsave-web-gilt.vercel.app/ and /saved.html contain no ad placements. The legacy script is inert. The /save.html browser tool supports a single direct HTTPS audio or video file up to 64 MiB, subject to source CORS permissions. See /privacy.html for the current privacy notice. Reassess actual release behavior and Play declarations before distribution.
 
 ## Interface
 
