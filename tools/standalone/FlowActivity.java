@@ -65,7 +65,7 @@ public class FlowActivity extends Activity {
     }
     protected void onDestroy(){
         if(home!=null){
-            home.root.removeCallbacks(home.watch);
+            home.disposed=true;home.adHandler.removeCallbacksAndMessages(null);home.dropBanner();home.root.removeCallbacks(home.watch);home.releasePlacement();
             if(home.viewer!=null)home.viewer.dismiss();
             if(home.guide!=null)home.guide.dismiss();
             if(home.sheet!=null)home.sheet.dismiss();
@@ -172,7 +172,7 @@ public class FlowActivity extends Activity {
         }
         void page(int next){
             if(input!=null){draft=input.getText().toString();input=null;}
-            hub.leave();images.getQueue().clear();page=next;sponsor=null;stack.removeAllViews();nav.removeAllViews();progress=null;
+            dropBanner();bannerFrame=null;releasePlacement();hub.leave();images.getQueue().clear();page=next;stack.removeAllViews();nav.removeAllViews();progress=null;
             String[] items={tr("Home","होम"),tr("Library","लाइब्रेरी"),tr("Settings","सेटिंग्स"),tr("Status","स्टेटस"),tr("Tools","टूल्स")};
             for(int j:new int[]{0,3,1,4,2}){
                 final int n=j;LinearLayout tile=col();tile.setGravity(Gravity.CENTER);tile.setPadding(0,dp(7),0,dp(8));
@@ -241,10 +241,10 @@ public class FlowActivity extends Activity {
             fast.setText(tr("Download ↓","डाउनलोड ↓"));
             label(stack,tr("Quick save","सीधे सेव करें")+"  ·  "+formats()[tab==2?(mode==4||mode==5?mode:7):mode],13,muted,9);
             if(tab==0){
+                homeSlot();
                 label(stack,shortcutTitle(),19,white,22);
                 LinearLayout icons=row();add(stack,icons,12);
                 for(int i:new int[]{0,1,2,3}){final int n=i;LinearLayout item=col();item.setGravity(Gravity.CENTER);item.addView(symbol(i),dp(46),dp(46));TextView t=text(sites[i],12,white,false);t.setPadding(0,dp(6),0,0);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.addView(t);flex(icons,item);tap(item,new Runnable(){public void run(){openSite(n);}});}
-                sponsorCard();
                 recent(2);
             }else if(tab==1){
                 label(stack,tr("Search opens YouTube. Share a video back to FlowSave to see its formats.","खोज YouTube में खुलेगी। वीडियो को FlowSave पर शेयर करें।"),15,muted,20);site(0);
@@ -334,7 +334,7 @@ public class FlowActivity extends Activity {
                     if(page!=0)toast(Transfer.message);
                     if(offerEligible)completionOffer();
                 }
-                active=running;offerEligible=running&&!paused;refreshOffer();
+                active=running;offerEligible=running&&!paused;tickAds();
                 if(progress!=null){
                     String msg=busy&&Transfer.cancelled?"Stopping…":Transfer.message;
                     boolean finished=!running&&!"Ready".equals(msg);
@@ -551,6 +551,8 @@ public class FlowActivity extends Activity {
         // PRIVACY_CONTROLS
         void settings(){
             title(tr("Settings","सेटिंग्स"));
+            adSettings();
+            option(tr("Home ads","होम विज्ञापन"),prefs.getInt(HOME_ADS,0)==1?"Allowed":prefs.getInt(HOME_ADS,0)==-1?"Off":"Unity test · Regional fallback",new Runnable(){public void run(){homeChoice(true);}});
             option(tr("Privacy & data","गोपनीयता और डेटा"),tr("Privacy policy, history and folder access","नीति, हिस्ट्री और फ़ोल्डर"),new Runnable(){public void run(){page(5);}});
             option(tr("Shortcut heading","शॉर्टकट का नाम"),shortcutTitle(),new Runnable(){public void run(){editShortcutTitle();}});
             info=label(stack,tr("DOWNLOADS","डाउनलोड"),12,accent,20);

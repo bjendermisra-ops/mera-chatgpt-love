@@ -13,7 +13,7 @@ with TemporaryDirectory() as t:
  SharedPreferences putInt(String key,int v){value=v;return this;}
  void apply(){}
  }
- '''+s[:s.index('        void refreshOffer')].replace('LinearLayout sponsor;','')+'''
+ '''+s[:s.index('        void completionOffer')].replace('LinearLayout sponsor;','')+'''
  public static void main(String[] args){
  SharedPreferences prefs = new SharedPreferences();
  for(int i=1;i<=12;i++){
@@ -22,9 +22,9 @@ with TemporaryDirectory() as t:
  recordBatch(prefs,1,2,false,true);
  recordBatch(prefs,1,1,true,true);
  recordBatch(prefs,1,1,false,false);
- if(prefs.value!=(i-1)%4||dueTransfer!=-1)throw new AssertionError();
+ if(prefs.value!=(i-1)%3||dueTransfer!=-1)throw new AssertionError();
  recordBatch(prefs,15,15,false,true);
- if(prefs.value!=i%4||dueTransfer!=(i%4==0?i:-1))throw new AssertionError();
+ if(prefs.value!=i%3||dueTransfer!=(i%3==0?i:-1))throw new AssertionError();
  }
  System.out.println("PASS 12 successful batches, 48 excluded batches");
  }}

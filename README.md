@@ -1,6 +1,16 @@
-# FlowSave Studio 4.9
+# FlowSave Studio 5.1
 
 Independent Android downloader for media you own or have permission to save. The download tool is ad-free. Guide ads require explicit consent. Media processing runs on the device. This is an experimental test build.
+
+## Version 5.1 – Android test build
+
+Unity Ads 4.22.0 is referenced through Sketchware local_library. Install com.unity3d.ads:unity-ads:4.22.0 with its dependencies and manifest via Sketchware Library Manager, using unity-ads-v4.22.0. Do not add a second Unity component or AdMob. The SWB does not bundle the SDK. Settings > Ad diagnostics reports runtime integration issues. Game 6088062 is for testing here. Verify FlowSave registration, privacy requirements, placement IDs and device behavior before a separate production build.
+
+Home reserves a 320x50 banner slot. A successful online batch counts once, regardless of album size. Every third completion can use a preloaded interstitial with a 120-second cooldown while Home is focused. Missed opportunities are skipped. Settings offers 30 minutes without Home ads for a completed rewarded ad. No automatic redirects. Guide ads remain independent. Home fallback requires server approval and is disabled by default. Run python test-offers.py, node web-test.cjs and node home-test.cjs. Check reflection signatures with java -cp unity.jar:android.jar Verify.java using classes.jar from the 4.22.0 AAR.
+
+## Version 5.0
+
+Home now checks /api/home-config asynchronously. A dedicated WebView below Download requests In-Page Push. Eligible fourth completions request Vignette on Home. These endpoints require web/ as deployment root. Hosting must permit commercial use and the network must approve these zones for this app before setting FLOWSAVE_HOME_ADS=approved. HOME_ADS_REVIEWED_AUTO_REGIONS is an optional comma-separated list of reviewed country codes, empty by default. Unknown locations require opt-in. An explicit refusal overrides regional defaults. A missing or disabled endpoint keeps the previous SmartLink fallback. Run node home-test.cjs and python test-offers.py. Verify ad sizing, fill, privacy and navigation with provider-approved device tests before release.
 
 ## Version 4.9
 
