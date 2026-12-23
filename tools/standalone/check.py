@@ -11,7 +11,11 @@ with zipfile.ZipFile(swb) as z:
     sdk=out/'unity-4.22.jar'
     sdk.write_bytes(z.read('local_libs/unity-ads-v4.22.0/classes.jar'))
     import os
-    android+=os.pathsep+str(sdk)
+    gson=out/"gson-2.13.2.jar"
+    gson.write_bytes(z.read("local_libs/gson-v2.13.2/classes.jar"))
+    assert b'Lcom/google/gson/Gson;' in z.read("local_libs/gson-v2.13.2/classes.dex")
+    assert any(x["dependency"]=="com.google.code.gson:gson" for x in json.loads(z.read("data/local_library")))
+    android+=os.pathsep+str(sdk)+os.pathsep+str(gson)
     lib=unpad(AES.new(key,AES.MODE_CBC,key).decrypt(z.read('data/library')),16).decode()
     ad=json.loads(lib.split('@admob')[1].split('@')[0])
     assert ad['useYn']=='Y' and ad['configurations']['unity_enabled'] and ad['configurations']['unity_test_mode']

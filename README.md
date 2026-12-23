@@ -1,6 +1,12 @@
-# FlowSave Studio 5.3
+# FlowSave Studio 5.4
 
 Independent Android downloader for media you own or have permission to save. Home uses Unity test ads. Guide ads require explicit consent. Media processing runs on the device. This is an experimental test build.
+
+## Version 5.4 – SketchwareX network compilation and Unity callbacks
+
+The exported SWB includes Gson 2.13.2 as a local library. The generated RequestNetworkController requires this even though the downloader has its own networking code. Build with GSON_JAR pointing to the Maven Central com.google.code.gson:gson:2.13.2 JAR, R8_JAR pointing to R8 8.12.22 and ANDROID_JAR pointing to the Android 35 platform JAR. Retain the Unity export configuration below. The standalone check extracts Gson from the final backup. Compile and run tools/standalone/GsonProbe.java with that JAR, OkHttp 3.12.13 and Okio 1.15.0 to reproduce the JSON request path.
+
+Unity 4.22 uses InitializationConfiguration, BannerAd, InterstitialAd and RewardedAd. Only onRewarded grants the optional benefit. Test mode is enabled. The archive and Java checks do not verify SketchwareX import, dependency resolution on a device or ad fill.
 
 ## Version 5.3 – Startup recovery
 

@@ -105,10 +105,10 @@
             }
             if(!Transfer.busy){inter.preload(now);reward.preload(now);}
             if(page==0&&tab==0&&bannerFrame==null&&!adBreak()&&input!=null&&input.length()==0&&sheet==null&&!active){page(0);return;}
-            if(bannerView!=null&&bannerDeadline>0&&now>=bannerDeadline)bannerFailure("Timeout");
+            if(bannerDeadline>0&&now>=bannerDeadline)bannerFailure("Timeout");
             if(bannerFrame!=null&&bannerView==null&&bannerFrame.getVisibility()==View.GONE&&now>=bannerRetry)bannerFrame.setVisibility(View.INVISIBLE);
             if(bannerFrame!=null&&bannerFrame.getWidth()>0&&bannerFrame.getWidth()<dp(320))bannerState="Needs 320dp width";
-            if(bannerFrame!=null&&bannerView==null&&homeWeb==null&&now>=bannerRetry&&page==0&&tab==0
+            if(bannerFrame!=null&&bannerDeadline==0&&bannerView==null&&homeWeb==null&&now>=bannerRetry&&page==0&&tab==0
                 &&bannerFrame.getWidth()>=dp(320)&&bannerFrame.isAttachedToWindow())loadBanner();
         }
         void initFailure(String msg){
@@ -119,13 +119,13 @@
             final int seq=++initSeq;initializing=true;initAt=SystemClock.elapsedRealtime();sdkState="Connecting";
             try{
                 if(UnityAds.isInitialized()){initialized();return;}
-                UnityAds.initialize(a,GAME,TEST_MODE,new IUnityAdsInitializationListener(){
-                    public void onInitializationComplete(){adHandler.post(new Runnable(){public void run(){
-                        if(!disposed&&!sdkReady)initialized();
-                    }});}
-                    public void onInitializationFailed(final UnityAds.UnityAdsInitializationError error,final String message){
+                InitializationConfiguration config=new InitializationConfiguration.Builder(GAME).withContext(a.getApplicationContext()).withTestMode(TEST_MODE).build();
+                UnityAds.initialize(config,new InitializationListener(){
+                    public void onInitializationComplete(final UnityAdsError error){
                         adHandler.post(new Runnable(){public void run(){
-                            if(!disposed&&!sdkReady&&seq==initSeq)initFailure(error+" "+message);
+                            if(disposed||sdkReady)return;
+                            if(error==null)initialized();
+                            else if(seq==initSeq)initFailure(errorText(error));
                         }});
                     }
                 });
@@ -135,11 +135,14 @@
             }catch(Exception e){initFailure("Check Unity SDK: "+reason(e));}
             catch(LinkageError e){initFailure("Dependency: "+reason(e));}
         }
+        static String errorText(UnityAdsError e){return e==null?"No ad returned":e.getCode()+" "+e.getMessage();}
+        int bannerSeq;
+        BannerAd currentBanner;
         void dropBanner(){
+            bannerSeq++;currentBanner=null;
             View old=bannerView;bannerView=null;bannerDeadline=0;
             if(old==null)return;
             if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
-            try{((BannerView)old).destroy();}catch(Exception ignored){}catch(LinkageError ignored){}
         }
         void bannerFailure(String msg){
             dropBanner();bannerState=msg;bannerRetry=SystemClock.elapsedRealtime()+retryDelay(bannerFailures++);
@@ -147,26 +150,34 @@
         }
         void loadBanner(){
             try{
-                final BannerView v=new BannerView(a,"Banner_Android",new UnityBannerSize(320,50));
-                bannerView=v;bannerState="Loading";bannerDeadline=SystemClock.elapsedRealtime()+25000L;
-                v.setListener(new BannerView.IListener(){
-                    void report(final String state){adHandler.post(new Runnable(){public void run(){
-                        if(disposed||bannerView!=v)return;
-                        bannerState=state;bannerFailures=0;bannerDeadline=0;
+                final int token=++bannerSeq;
+                bannerState="Loading";bannerDeadline=SystemClock.elapsedRealtime()+25000L;
+                BannerShowListener events=new BannerShowListener(){
+                    public void onClicked(BannerAd ad){}
+                    public void onImpression(final BannerAd ad){adHandler.post(new Runnable(){public void run(){
+                        if(!disposed&&token==bannerSeq&&ad==currentBanner)bannerState="Showing";
                     }});}
-                    public void onBannerLoaded(BannerView b){report("Loaded");}
-                    public void onBannerShown(BannerView b){report("Showing");}
-                    public void onBannerClick(BannerView b){}
-                    public void onBannerLeftApplication(BannerView b){}
-                    public void onBannerFailedToLoad(BannerView b,final BannerErrorInfo error){
-                        adHandler.post(new Runnable(){public void run(){
-                            if(!disposed&&bannerView==v)bannerFailure(error.errorCode+" "+error.errorMessage);
-                        }});
-                    }
+                    public void onFailedToShow(final BannerAd ad,final UnityAdsError error){adHandler.post(new Runnable(){public void run(){
+                        if(!disposed&&token==bannerSeq)bannerFailure(errorText(error));
+                    }});}
+                };
+                BannerConfiguration config=new BannerConfiguration.Builder("Banner_Android",new BannerSize(320,50),events).build();
+                BannerAd.load(config,new LoadListener<BannerAd>(){
+                    public void onAdLoaded(final BannerAd ad,final UnityAdsError error){adHandler.post(new Runnable(){public void run(){
+                        if(disposed||token!=bannerSeq||bannerFrame==null||bannerDeadline==0)return;
+                        if(error!=null||ad==null){bannerFailure(errorText(error));return;}
+                        if(adBreak()||prefs.getInt(HOME_ADS,0)==-1){dropBanner();return;}
+                        try{
+                            currentBanner=ad;bannerView=ad.getView();
+                            bannerFrame.addView(bannerView,new FrameLayout.LayoutParams(dp(320),dp(50),Gravity.CENTER));
+                            bannerFrame.setVisibility(View.VISIBLE);
+                            bannerState="Loaded";bannerFailures=0;bannerDeadline=0;
+                            ad.setOnAdExpired(new AdExpiredListener<BannerAd>(){public void onAdExpired(BannerAd unused){
+                                adHandler.post(new Runnable(){public void run(){if(!disposed&&token==bannerSeq)bannerFailure("Expired");}});
+                            }});
+                        }catch(RuntimeException ex){bannerFailure(reason(ex));}
+                    }});}
                 });
-                bannerFrame.setVisibility(View.VISIBLE);
-                bannerFrame.addView(v,new FrameLayout.LayoutParams(dp(320),dp(50),Gravity.CENTER));
-                v.load();
             }catch(Exception e){bannerFailure(reason(e));}catch(LinkageError e){bannerFailure(reason(e));}
         }
         final class VideoSlot {
@@ -174,57 +185,75 @@
             int seq,failures;long retry,deadline,until;
             String state="Idle";
             VideoSlot(String unit,boolean isReward){id=unit;rewarded=isReward;}
-            boolean ready(){return until>SystemClock.elapsedRealtime();}
-            void fail(String msg){state=msg;deadline=until=0;retry=SystemClock.elapsedRealtime()+retryDelay(failures++);}
+            Object creative;
+            boolean ready(){return creative!=null&&until>SystemClock.elapsedRealtime();}
+            void fail(String msg){creative=null;state=msg;deadline=until=0;retry=SystemClock.elapsedRealtime()+retryDelay(failures++);}
+            <T> LoadListener<T> loader(final int token){
+                return new LoadListener<T>(){
+                    public void onAdLoaded(final T ad,final UnityAdsError error){adHandler.post(new Runnable(){public void run(){
+                        if(disposed||token!=seq||deadline==0)return;
+                        if(ad==null||error!=null){fail(errorText(error));return;}
+                        creative=ad;deadline=0;until=SystemClock.elapsedRealtime()+1500000L;failures=0;state="Ready";
+                        if(ad instanceof RewardedAd)((RewardedAd)ad).setOnAdExpired(VideoSlot.this.<RewardedAd>expiry());
+                        else ((InterstitialAd)ad).setOnAdExpired(VideoSlot.this.<InterstitialAd>expiry());
+                    }});}
+                };
+            }
+            <T> AdExpiredListener<T> expiry(){
+                return new AdExpiredListener<T>(){public void onAdExpired(final T ad){adHandler.post(new Runnable(){public void run(){
+                    if(!disposed&&creative==ad){creative=null;until=0;state="Expired";tickAds();}
+                }});}};
+            }
             void preload(long now){
                 if(deadline>0&&now>=deadline)fail("Load timeout");
                 if(ready()||deadline>0||now<retry)return;
+                creative=null;
                 final int token=++seq;deadline=now+25000L;state="Loading";
                 try{
-                    UnityAds.load(id,new IUnityAdsLoadListener(){
-                        public void onUnityAdsAdLoaded(final String unit){adHandler.post(new Runnable(){public void run(){
-                            if(disposed||token!=seq||deadline==0||!id.equals(unit))return;
-                            deadline=0;until=SystemClock.elapsedRealtime()+1500000L;failures=0;state="Ready";
-                        }});}
-                        public void onUnityAdsFailedToLoad(final String unit,final UnityAds.UnityAdsLoadError error,final String message){
-                            adHandler.post(new Runnable(){public void run(){
-                                if(!disposed&&seq==token&&deadline>0&&id.equals(unit))fail(error+" "+message);
-                            }});
-                        }
-                    });
+                    LoadConfiguration config=new LoadConfiguration.Builder(id).build();
+                    if(rewarded)RewardedAd.load(config,this.<RewardedAd>loader(token));
+                    else InterstitialAd.load(config,this.<InterstitialAd>loader(token));
                 }catch(Exception e){fail(reason(e));}catch(LinkageError e){fail(reason(e));}
             }
             void show(){
                 if(!ready()||!safeAdBreak()||adBreak())return;
+                final Object ad=creative;creative=null;
                 final int token=++showSeq;showing=true;until=0;state="Opening";showDeadline=SystemClock.elapsedRealtime()+180000L;
                 try{
-                    UnityAds.show(a,id,new UnityAdsShowOptions(),new IUnityAdsShowListener(){
-                        boolean valid(String unit){return !disposed&&showing&&token==showSeq&&id.equals(unit);}
-                        public void onUnityAdsShowStart(final String unit){adHandler.post(new Runnable(){public void run(){
-                            if(!valid(unit))return;
-                            state="Showing";prefs.edit().putLong("fs_last_full",System.currentTimeMillis()).apply();
+                    ShowConfiguration config=new ShowConfiguration.Builder().build();
+                    if(rewarded)((RewardedAd)ad).show(a,config,new RewardedShowListener(){
+                        boolean granted;
+                        public void onStarted(RewardedAd ad){started(token);}
+                        public void onClicked(RewardedAd ad){}
+                        public void onFailed(RewardedAd ad,UnityAdsError e){finishAd(token,e);}
+                        public void onCompleted(RewardedAd ad,ShowFinishState result){finishAd(token,null);}
+                        public void onRewarded(final RewardedAd earned){adHandler.post(new Runnable(){public void run(){
+                            if(granted||earned!=ad)return;
+                            granted=true;
+                            prefs.edit().putLong("fs_pause_ads",System.currentTimeMillis()+1800000L).apply();
+                            if(disposed)return;
+                            dropBanner();releasePlacement();toast(tr("Home ads paused for 30 minutes","होम विज्ञापन 30 मिनट बंद"));
+                            if(page==2)page(2);
                         }});}
-                        public void onUnityAdsShowClick(String unit){}
-                        public void onUnityAdsShowFailure(final String unit,final UnityAds.UnityAdsShowError error,final String message){
-                            adHandler.post(new Runnable(){public void run(){
-                                if(valid(unit)){showing=false;showSeq++;fail(error+" "+message);}
-                            }});
-                        }
-                        public void onUnityAdsShowComplete(final String unit,final UnityAds.UnityAdsShowCompletionState result){
-                            adHandler.post(new Runnable(){public void run(){
-                                if(!valid(unit))return;
-                                showing=false;showSeq++;state="Closed";
-                                if(rewarded&&result==UnityAds.UnityAdsShowCompletionState.COMPLETED){
-                                    prefs.edit().putLong("fs_pause_ads",System.currentTimeMillis()+1800000L).apply();
-                                    dropBanner();releasePlacement();toast(tr("Home ads paused for 30 minutes","होम विज्ञापन 30 मिनट बंद"));
-                                    if(page==2)page(2);
-                                }
-                                tickAds();
-                            }});
-                        }
+                    });
+                    else ((InterstitialAd)ad).show(a,config,new InterstitialShowListener(){
+                        public void onStarted(InterstitialAd ad){started(token);}
+                        public void onClicked(InterstitialAd ad){}
+                        public void onFailed(InterstitialAd ad,UnityAdsError e){finishAd(token,e);}
+                        public void onCompleted(InterstitialAd ad,ShowFinishState result){finishAd(token,null);}
                     });
                 }catch(Exception e){showing=false;fail(reason(e));}catch(LinkageError e){showing=false;fail(reason(e));}
             }
+            void started(final int token){adHandler.post(new Runnable(){public void run(){
+                if(disposed||!showing||showSeq!=token)return;
+                state="Showing";prefs.edit().putLong("fs_last_full",System.currentTimeMillis()).apply();
+            }});}
+            void finishAd(final int token,final UnityAdsError error){adHandler.post(new Runnable(){public void run(){
+                if(disposed||!showing||showSeq!=token)return;
+                showing=false;showSeq++;
+                if(error!=null)fail(errorText(error));else state="Closed";
+                tickAds();
+            }});}
         }
         void adSettings(){
             option(tr("Pause Home ads","होम विज्ञापन रोकें"),adBreak()?tr("Active","सक्रिय"):tr("Watch one complete ad for 30 minutes without Home ads","पूरा विज्ञापन देखें और 30 मिनट होम विज्ञापन रोकें"),new Runnable(){public void run(){
