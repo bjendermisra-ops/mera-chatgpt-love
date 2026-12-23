@@ -1,6 +1,38 @@
-# FlowSave Studio 4.5
+# FlowSave Studio 4.6
 
 Independent Android downloader for media you own or have permission to save. Ads are disabled across the web companion and Android guides. Media processing runs on the device. This is an experimental test build.
+
+## Version 4.6
+
+Use the standard project for a separate FlowSave installation. Its proposed package is `com.devsantosh.flowsave`. A missing public listing is not a reservation. Verify the identifier in Play Console. The optional RequestedID build uses an existing SpendGrid identifier. Never install it over SpendGrid or upload it as a SpendGrid update. This project is for testing and has no release signing keys.
+
+### Change the home heading
+
+1. For one phone open Settings → Shortcut heading, enter a label and tap Save. Reset restores the default. English and Hindi have separate preferences.
+2. For a default across installations, edit the two fallback labels in `shortcutTitle()` in [privacy.inc](tools/standalone/privacy.inc). In an imported SWB, the same method is embedded in FlowActivity.java. The generated source uses Unicode escapes for Hindi.
+3. Rebuild and distribute the app. An existing local override still wins until Reset is tapped. A GitHub push by itself does not change native UI on existing phones.
+
+### Where to edit
+
+| Area | Source |
+|---|---|
+| Home tabs, shortcut order, colors, settings | [FlowActivity.java](tools/standalone/FlowActivity.java) |
+| Status folders and post previews | [MediaHub.java](tools/standalone/MediaHub.java) |
+| Data controls and shortcut heading | [privacy.inc](tools/standalone/privacy.inc) |
+| Package and version | [build.py](tools/standalone/build.py) |
+| Hosted privacy text | [privacy.html](web/privacy.html) |
+| Hosted guides | [index.html](web/index.html) and [saved.html](web/saved.html) |
+
+The standalone generator rewrites the template package in the output Java, launcher and manifest. The old source directory is an input, not the installed ID. Use the original blank template and verified AAR directory. From the repository root run:
+
+```sh
+python tools/standalone/build.py "$TEMPLATE" "$AARS" arm64-v8a
+python tools/standalone/check.py FlowSave-Studio-4.6.swb "$OUT" "$ECJ" "$ANDROID_JAR"
+```
+
+For 32-bit ARM replace arm64-v8a with armeabi-v7a and check the corresponding suffixed SWB. Compile host tests with their package declaration changed to the generated package. This checks Java syntax with a minimal launcher. It does not create a signed Android App Bundle.
+
+The privacy screen includes an offline explanation, a policy link, history removal and folder disconnection. Use Android settings to clear all app storage. Files exported to shared storage must be removed separately. No Play Console declarations are submitted by this project.
 
 ## Version 4.5
 
@@ -39,7 +71,7 @@ Instagram post links now prefer public embed carousel entries in source order. E
 
 Run RoutingTest.java alongside WebMediaTest.java against the compiled standalone classes with android-all 15. Pass a local public embed HTML snapshot of the recorded 15-photo post as the optional RoutingTest argument. The recorded snapshot passed 101 routing and carousel checks, including 16 live-fixture assertions. The 15 JPEG downloads passed the additional format checks. Both ARM builds passed host checks. Verify app visibility and folder grants on Android devices before distribution.
 
-Choose the standard SWB for ARM64 or FlowSave-Studio-4.3-armeabi-v7a.swb for 32-bit ARM. Each contains one runtime. Both target Android 10 or later and retain the same package and version code. Build with the same signing key for upgrades. To regenerate the 32-bit variant pass the local AAR folder containing library.aar and ffmpeg.aar as the second builder argument and armeabi-v7a as the third.
+Choose the standard SWB for ARM64 or FlowSave-Studio-4.6-armeabi-v7a.swb for 32-bit ARM. Each contains one runtime. Both target Android 10 or later and retain the same package and version code. Build with the same signing key for upgrades. To regenerate the 32-bit variant pass the local AAR folder containing library.aar and ffmpeg.aar as the second builder argument and armeabi-v7a as the third.
 
 - Status uses a read grant for the selected WhatsApp or Business Media or .Statuses tree. Select individual files when the system picker hides the folder. The first 120 matching documents appear in pages of 20. Use the system viewer for local previews and Library to share saved items.
 - Tools reads public HTTPS metadata and direct links. It supports Open Graph, Twitter image tags, selected JSON-LD media attributes and four YouTube thumbnail variants. The parser reads the first 768 KiB of HTML and returns up to 20 distinct links. Dynamic, private and login-only carousels can be missing or incomplete. No authenticated scraping or background clipboard monitoring.
@@ -78,11 +110,11 @@ A host test with a vertical Short returned six sizes through 720 x 1280. The sou
 
 ## Single Sketchware project
 
-Import FlowSave-Studio-4.3.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Keep package com.my.newproject59. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+Import FlowSave-Studio-4.6.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Verify the package selected in the generator before building. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
 
 Paste an authorized direct media link and tap Quick save. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select MP3 · Fast or MP3 · High quality for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
 
-To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-4.3.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-4.6.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
 
 Each 4.3 archive was unpacked, compiled in a minimal launcher harness (109 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
 

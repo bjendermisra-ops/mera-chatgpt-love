@@ -153,4 +153,24 @@ public class ScreenTest {
   a.home.hub.link="https://www.reddit.com/r/CarsIndia/s/dY6HtBju3i";
   a.home.page(4);assertNotNull(find(a.home.stack,"Open Reddit"));assertNotNull(find(a.home.stack,"Audio & video formats"));
  }
+ @Test public void shortcutOverride(){
+  a.home.setShortcutTitle("  Quick picks  ");a.home.page(0);assertNotNull(find(a.home.stack,"Quick picks"));
+  ctl.recreate();a=ctl.get();assertEquals("Quick picks",a.home.shortcutTitle());
+  a.home.setShortcutTitle("");assertEquals("Shortcuts",a.home.shortcutTitle());
+ }
+ @Test public void privacyNavigation(){
+  a.home.page(2);View v=find(a.home.stack,"Privacy & data");((View)v.getParent().getParent()).performClick();
+  assertEquals(5,a.home.page);assertNotNull(find(a.home.stack,"Privacy policy"));
+  a.onBackPressed();assertEquals(2,a.home.page);
+ }
+ @Test public void historyScope(){
+  a.home.prefs.edit().putString("history","[]").putString("tree","content://test/tree/a").putString("statuses0","abc").apply();
+  a.home.resetLocal(false);assertFalse(a.home.prefs.contains("history"));assertTrue(a.home.prefs.contains("tree"));
+  a.home.resetLocal(true);assertFalse(a.home.prefs.contains("tree"));assertFalse(a.home.prefs.contains("statuses0"));
+ }
+ @Test public void blockResetDuringTransfer(){
+  a.home.prefs.edit().putString("history","[]").apply();
+  try{Transfer.busy=true;a.home.resetLocal(false);assertTrue(a.home.prefs.contains("history"));}
+  finally{Transfer.busy=false;a.home.prefs.edit().remove("history").apply();}
+ }
 }

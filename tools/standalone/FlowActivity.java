@@ -55,6 +55,7 @@ public class FlowActivity extends Activity {
         out.putString("draft",home.input==null?home.draft:home.input.getText().toString());
     }
     public void onBackPressed(){
+        if(home.page==5){home.page(2);return;}
         if(home.page!=0||home.tab!=0){home.tab=0;home.page(0);}else super.onBackPressed();
     }
     protected void onResume(){super.onResume();if(home!=null){home.paused=false;if(home.page==3&&(home.hub.refresh||home.hub.installed()!=home.hub.lastMask)){home.hub.refresh=false;home.page(3);};home.watch.run();}}
@@ -175,13 +176,13 @@ public class FlowActivity extends Activity {
             String[] items={tr("Home","होम"),tr("Library","लाइब्रेरी"),tr("Settings","सेटिंग्स"),tr("Status","स्टेटस"),tr("Tools","टूल्स")};
             for(int j:new int[]{0,3,1,4,2}){
                 final int n=j;LinearLayout tile=col();tile.setGravity(Gravity.CENTER);tile.setPadding(0,dp(7),0,dp(8));
-                View ic=icon(j,j==page?black:muted);if(page==j)ic.setBackground(box(mint,18));tile.addView(ic,dp(48),dp(31));
-                TextView t=text(items[j],12,j==page?white:muted,true);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setIncludeFontPadding(true);
+                boolean selected=j==page||page==5&&j==2;View ic=icon(j,selected?black:muted);if(selected)ic.setBackground(box(mint,18));tile.addView(ic,dp(48),dp(31));
+                TextView t=text(items[j],12,selected?white:muted,true);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setIncludeFontPadding(true);
                 t.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-                tile.addView(t,-1,dp(24));tile.setSelected(page==j);
+                tile.addView(t,-1,dp(24));tile.setSelected(selected);
                 tap(tile,new Runnable(){public void run(){if(n==0)tab=0;page(n);}});flex(nav,tile);
             }
-            if(page==0)home();else if(page==1)library();else if(page==3)hub.status();else if(page==4)hub.tools();else settings();
+            if(page==0)home();else if(page==1)library();else if(page==3)hub.status();else if(page==4)hub.tools();else if(page==5)privacy();else settings();
             scroll.scrollTo(0,0);
         }
         void tabs(){
@@ -244,7 +245,7 @@ public class FlowActivity extends Activity {
             fast.setText(input.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));
             label(stack,tr("Quick save","सीधे सेव करें")+"  ·  "+formats()[tab==2?(mode==4||mode==5?mode:7):mode],13,muted,9);
             if(tab==0){
-                label(stack,tr("Shortcuts","शॉर्टकट"),19,white,22);
+                label(stack,shortcutTitle(),19,white,22);
                 LinearLayout icons=row();add(stack,icons,12);
                 for(int i:new int[]{0,1,2,3}){final int n=i;LinearLayout item=col();item.setGravity(Gravity.CENTER);item.addView(symbol(i),dp(46),dp(46));TextView t=text(sites[i],12,white,false);t.setPadding(0,dp(6),0,0);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.addView(t);flex(icons,item);tap(item,new Runnable(){public void run(){openSite(n);}});}
                 recent(2);
@@ -547,8 +548,12 @@ public class FlowActivity extends Activity {
         void destination(String t){
             prefs.edit().putString("tree",t).apply();page(2);
         }
+        // PRIVACY_CONTROLS
         void settings(){
-            title(tr("Settings","सेटिंग्स"));info=label(stack,tr("DOWNLOADS","डाउनलोड"),12,accent,20);
+            title(tr("Settings","सेटिंग्स"));
+            option(tr("Privacy & data","गोपनीयता और डेटा"),tr("Privacy policy, history and folder access","नीति, हिस्ट्री और फ़ोल्डर"),new Runnable(){public void run(){page(5);}});
+            option(tr("Shortcut heading","शॉर्टकट का नाम"),shortcutTitle(),new Runnable(){public void run(){editShortcutTitle();}});
+            info=label(stack,tr("DOWNLOADS","डाउनलोड"),12,accent,20);
             option(tr("Save to","फ़ोल्डर"),location(),new Runnable(){public void run(){
                 if(Transfer.busy){toast("Wait for the current transfer");return;}
                 alert().setTitle("Save to").setItems(new String[]{"Downloads / FlowSave","Choose folder"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){if(i==0)destination("");else a.selectTree();}}).show();
