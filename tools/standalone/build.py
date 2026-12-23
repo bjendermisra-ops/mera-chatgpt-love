@@ -20,7 +20,7 @@ assert package in ('com.devsantosh.flowsave','com.allinone.pdf.image.tools.calcu
 if package=='com.allinone.pdf.image.tools.calculator':
     print("Existing SpendGrid package. Isolated testing only. Do not update SpendGrid.")
     suffix='-RequestedID'+suffix
-project.update(my_sc_pkg_name=package,my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.6',sc_ver_code='22')
+project.update(my_sc_pkg_name=package,my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.7',sc_ver_code='23')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -47,6 +47,7 @@ from dashboard import service
 s=Path(__file__).with_name('FlowActivity.java').read_text()
 s=s.replace('        // GUIDE',Path(__file__).with_name('hybrid.inc').read_text())
 s=s.replace('        // PRIVACY_CONTROLS',Path(__file__).with_name('privacy.inc').read_text())
+s=s.replace('        // SPONSORED_OFFER',Path(__file__).with_name('offers.inc').read_text())
 add('FlowActivity',s)
 s=(src/'Transfer.java').read_text().replace('MainActivity','FlowActivity')
 s=re.sub('import com.yausername.*?;','',s)
@@ -132,6 +133,13 @@ s=s.replace('failed.add(link);report+=prefix', """String reason=Links.failure(e)
 s=s.replace('saved++;count=saved;', 'saved++;count=saved;hasSaved=true;')
 s=s.replace('summary=(cancelled?', 'summary=saved==0?(cancelled?"Download stopped":"Download failed"):(cancelled?')
 s=s.replace('summary="Cannot start · "+Links.failure(e);','failureReason=Links.failure(e);report=failureReason;summary="Cannot start";')
+hook='failedItems(intent,importing,failed);'
+assert s.count(hook)==1
+s=s.replace(hook, hook+"""
+                boolean remote=false;
+                for(String entry:urls)if(entry.startsWith("https://")){remote=true;break;}
+                FlowActivity.Home.recordBatch(getSharedPreferences("save",0),saved,urls.size(),cancelled,remote);
+                """)
 add('Transfer',s.replace('extends Service {','extends android.app.Service {'))
 import base64
 files[assets+'brands.png']=base64.b64decode(Path(__file__).with_name('brands.b64').read_text())
@@ -150,5 +158,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Studio-4.6'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-4.7'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

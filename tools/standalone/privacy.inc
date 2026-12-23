@@ -34,6 +34,7 @@
             notice(summary,tr("On this device","इस फ़ोन पर"),tr("No FlowSave account is needed. Conversion, previews and recent file history stay on your device. Your selected apps receive files you share.","खाता ज़रूरी नहीं है। फ़ाइल बदलने, प्रीव्यू और हिस्ट्री का काम इसी फ़ोन पर होता है। शेयर की गई फ़ाइल चुने हुए ऐप को मिलती है।"));
             notice(summary,tr("When you use a link","लिंक खोलने पर"),tr("Paste reads the clipboard. Checking or saving a link sends the URL and network information, including your IP address, to the source and its media hosts. Guides and the policy open on Vercel.","पेस्ट करने पर क्लिपबोर्ड पढ़ा जाता है। लिंक जाँचने या सेव करने पर स्रोत को लिंक और आपका IP पता मिलता है। गाइड और नीति Vercel पर खुलती हैं।"));
             notice(summary,tr("Folders & notifications","फ़ोल्डर और सूचनाएँ"),tr("Status checks which WhatsApp apps are installed and reads media you select. Selected folders can stay connected. Notifications may show file details on the lock screen.","स्टेटस के लिए इंस्टॉल किए गए WhatsApp ऐप देखे जाते हैं। चुने हुए फ़ोल्डर जुड़े रह सकते हैं। लॉक स्क्रीन पर फ़ाइल की जानकारी दिख सकती है।"));
+            notice(summary,tr("Sponsored offers","प्रायोजित ऑफ़र"),tr("A local counter shows an optional offer after three completed online saves. Only tapping the offer button contacts uplcm.com through your browser. Its partners may receive your IP, device details and cookies. FlowSave adds no download links or file names.","तीन सफल ऑनलाइन सेव के बाद एक विज्ञापन दिखता है। ऑफ़र बटन दबाने पर ही ब्राउज़र से uplcm.com खुलता है। विज्ञापनदाता को IP, डिवाइस की जानकारी और कुकी मिल सकती हैं। फ़ाइल का नाम या लिंक नहीं भेजा जाता।"));
             option(tr("Privacy policy","गोपनीयता नीति"),tr("Full policy and contact • opens in browser","पूरी नीति और संपर्क • ब्राउज़र में"),new Runnable(){public void run(){launch("https://flowsave-web-gilt.vercel.app/privacy.html");}});
             int count=0;try{count=new JSONArray(prefs.getString("history","[]")).length();}catch(Exception ignored){}
             label(stack,tr("YOUR CONTROLS","आपके विकल्प"),12,accent,20);
@@ -70,7 +71,7 @@
                 if(failed)toast(tr("Folder reset. Check remaining access in Android settings.","फ़ोल्डर रीसेट हुआ। Android सेटिंग्स में अनुमति जाँचें।"));
                 else toast(tr("Folders disconnected","फ़ोल्डर हटा दिए गए"));
             }else{
-                synchronized(Transfer.class){prefs.edit().remove("history").apply();}
+                synchronized(Transfer.class){prefs.edit().remove("history").remove(OFFER_COUNT).apply();}
                 libraryQuery="";historyPage=0;filter=0;
                 Transfer.message="Ready";Transfer.report="";Transfer.failureReason="";Transfer.failedSource=null;Transfer.hasSaved=false;
                 toast(tr("History cleared. Files kept.","हिस्ट्री हट गई। फ़ाइलें सुरक्षित हैं।"));

@@ -173,4 +173,42 @@ public class ScreenTest {
   try{Transfer.busy=true;a.home.resetLocal(false);assertTrue(a.home.prefs.contains("history"));}
   finally{Transfer.busy=false;a.home.prefs.edit().remove("history").apply();}
  }
+ void completeOnline(){FlowActivity.Home.recordBatch(a.home.prefs,1,1,false,true);a.home.refreshOffer();}
+ @Test public void offerFrequencyAndDismiss(){
+  a.home.prefs.edit().remove(FlowActivity.Home.OFFER_COUNT).commit();a.home.page(0);
+  FlowActivity.Home.recordBatch(a.home.prefs,0,1,false,true);
+  FlowActivity.Home.recordBatch(a.home.prefs,1,2,false,true);
+  FlowActivity.Home.recordBatch(a.home.prefs,1,1,true,true);
+  FlowActivity.Home.recordBatch(a.home.prefs,1,1,false,false);
+  assertEquals(0,a.home.prefs.getInt(FlowActivity.Home.OFFER_COUNT,0));
+  FlowActivity.Home.recordBatch(a.home.prefs,15,15,false,true);
+  completeOnline();assertEquals(View.GONE,a.home.sponsor.getVisibility());
+  ctl.recreate();a=ctl.get();completeOnline();
+  assertEquals(View.VISIBLE,a.home.sponsor.getVisibility());
+  assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+  a.home.page(1);assertNull(a.home.sponsor);a.home.page(0);
+  find(a.home.sponsor,"Dismiss").performClick();assertFalse(a.home.offerDue());
+  assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+  completeOnline();assertEquals(View.GONE,a.home.sponsor.getVisibility());
+  a.home.prefs.edit().remove(FlowActivity.Home.OFFER_COUNT).commit();
+ }
+ @Test public void sponsoredLinkOnlyOnExplicitTap(){
+  a.home.prefs.edit().remove(FlowActivity.Home.OFFER_COUNT).commit();a.home.page(0);
+  completeOnline();completeOnline();completeOnline();
+  View button=find(a.home.sponsor,"View sponsored offer");
+  assertNotNull(button);assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+  button.performClick();button.performClick();
+  android.content.Intent intent=Shadows.shadowOf(a).getNextStartedActivity();
+  assertEquals(android.content.Intent.ACTION_VIEW,intent.getAction());
+  assertEquals("https://uplcm.com/4/12550834",intent.getDataString());
+  assertNull(intent.getExtras());assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+  assertEquals(View.GONE,a.home.sponsor.getVisibility());
+ }
+ @Test public void noOfferDuringTransfer(){
+  a.home.page(0);completeOnline();completeOnline();completeOnline();
+  try{Transfer.busy=true;a.home.refreshOffer();assertEquals(View.GONE,a.home.sponsor.getVisibility());}
+  finally{Transfer.busy=false;}
+  a.home.refreshOffer();assertEquals(View.VISIBLE,a.home.sponsor.getVisibility());
+  a.home.resetLocal(false);assertFalse(a.home.offerDue());
+ }
 }

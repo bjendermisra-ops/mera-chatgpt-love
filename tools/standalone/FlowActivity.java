@@ -172,7 +172,7 @@ public class FlowActivity extends Activity {
         }
         void page(int next){
             if(input!=null){draft=input.getText().toString();input=null;}
-            hub.leave();images.getQueue().clear();page=next;stack.removeAllViews();nav.removeAllViews();progress=null;
+            hub.leave();images.getQueue().clear();page=next;sponsor=null;stack.removeAllViews();nav.removeAllViews();progress=null;
             String[] items={tr("Home","होम"),tr("Library","लाइब्रेरी"),tr("Settings","सेटिंग्स"),tr("Status","स्टेटस"),tr("Tools","टूल्स")};
             for(int j:new int[]{0,3,1,4,2}){
                 final int n=j;LinearLayout tile=col();tile.setGravity(Gravity.CENTER);tile.setPadding(0,dp(7),0,dp(8));
@@ -214,6 +214,7 @@ public class FlowActivity extends Activity {
                 }
             };
         }
+        // SPONSORED_OFFER
         void home(){
             tabs();
             progress=col();progress.setBackground(box(card,20));progress.setPadding(dp(16),dp(13),dp(16),dp(12));add(stack,progress,12);
@@ -248,6 +249,7 @@ public class FlowActivity extends Activity {
                 label(stack,shortcutTitle(),19,white,22);
                 LinearLayout icons=row();add(stack,icons,12);
                 for(int i:new int[]{0,1,2,3}){final int n=i;LinearLayout item=col();item.setGravity(Gravity.CENTER);item.addView(symbol(i),dp(46),dp(46));TextView t=text(sites[i],12,white,false);t.setPadding(0,dp(6),0,0);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.addView(t);flex(icons,item);tap(item,new Runnable(){public void run(){openSite(n);}});}
+                sponsorCard();
                 recent(2);
             }else if(tab==1){
                 label(stack,tr("Search opens YouTube. Share a video back to FlowSave to see its formats.","खोज YouTube में खुलेगी। वीडियो को FlowSave पर शेयर करें।"),15,muted,20);site(0);
@@ -334,7 +336,7 @@ public class FlowActivity extends Activity {
                     if(page==1){historyPage=0;filter=0;}if(page<2&&sheet==null)page(page);
                     if(page!=0)toast(Transfer.message);
                 }
-                active=running;
+                active=running;refreshOffer();
                 if(progress!=null){
                     String msg=busy&&Transfer.cancelled?"Stopping…":Transfer.message;
                     boolean finished=!running&&!"Ready".equals(msg);
