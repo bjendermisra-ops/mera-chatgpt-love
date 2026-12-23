@@ -20,7 +20,7 @@ assert package in ('com.devsantosh.flowsave','com.allinone.pdf.image.tools.calcu
 if package=='com.allinone.pdf.image.tools.calculator':
     print("Existing SpendGrid package. Isolated testing only. Do not update SpendGrid.")
     suffix='-RequestedID'+suffix
-project.update(my_sc_pkg_name=package,my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.7',sc_ver_code='23')
+project.update(my_sc_pkg_name=package,my_app_name='FlowSave',my_ws_name='FlowSaveOne',sc_ver_name='4.8',sc_ver_code='24')
 files['project']=crypt(json.dumps(project))
 launch='startActivity(new android.content.Intent(MainActivity.this, com.my.newproject59.FlowActivity.class));\nfinish();'
 block=dict(color=-11371042,id='10',nextBlock=-1,opCode='addSourceDirectly',parameters=[launch],spec='add source directly %s',subStack1=-1,subStack2=-1,type=' ',typeName='')
@@ -158,5 +158,5 @@ for name,pin in pins.items():
                 with zipfile.ZipFile(io.BytesIO(blob)) as lib:
                     files[assets+keyname+'.links']='\n'.join(i.filename for i in lib.infolist() if stat.S_ISLNK(i.external_attr>>16)).encode()
             else:files['data/files/native_libs/'+n[4:]]=z.read(n)
-with zipfile.ZipFile('FlowSave-Studio-4.7'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('FlowSave-Studio-4.8'+suffix+'.swb','w',zipfile.ZIP_DEFLATED) as z:
     for n,v in files.items():z.writestr(n,v)

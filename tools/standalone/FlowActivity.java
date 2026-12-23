@@ -172,7 +172,7 @@ public class FlowActivity extends Activity {
         }
         void page(int next){
             if(input!=null){draft=input.getText().toString();input=null;}
-            hub.leave();images.getQueue().clear();page=next;sponsor=null;stack.removeAllViews();nav.removeAllViews();progress=null;
+            hub.leave();images.getQueue().clear();page=next;sponsor=null;offerAction=null;stack.removeAllViews();nav.removeAllViews();progress=null;
             String[] items={tr("Home","होम"),tr("Library","लाइब्रेरी"),tr("Settings","सेटिंग्स"),tr("Status","स्टेटस"),tr("Tools","टूल्स")};
             for(int j:new int[]{0,3,1,4,2}){
                 final int n=j;LinearLayout tile=col();tile.setGravity(Gravity.CENTER);tile.setPadding(0,dp(7),0,dp(8));
@@ -241,7 +241,7 @@ public class FlowActivity extends Activity {
             input.addTextChangedListener(new android.text.TextWatcher(){
                 public void beforeTextChanged(CharSequence s,int st,int n,int after){}
                 public void onTextChanged(CharSequence s,int st,int before,int n){}
-                public void afterTextChanged(android.text.Editable s){fast.setText(s.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));}
+                public void afterTextChanged(android.text.Editable s){updateOfferLabel();fast.setText(s.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));}
             });
             fast.setText(input.length()==0?tr("Paste & save","पेस्ट और सेव"):tr("Quick save","सीधे सेव करें"));
             label(stack,tr("Quick save","सीधे सेव करें")+"  ·  "+formats()[tab==2?(mode==4||mode==5?mode:7):mode],13,muted,9);
@@ -312,16 +312,18 @@ public class FlowActivity extends Activity {
             catch(Exception e){toast("Check your HTTPS links (up to 10).");}
         }
         String[] formats(){return new String[]{"Best available","Up to 1080p","Up to 720p","Up to 480p","MP3 · High quality","M4A","MP4","MP3 · Fast 160 kbps"};}
-        void begin(String links,int choice,int exact){
-            if(Transfer.busy||pending>SystemClock.elapsedRealtime()){toast("A download is already running");return;}
-            if(Build.VERSION.SDK_INT<29){toast("Android 10 or newer required");return;}
+        void begin(String links,int choice,int exact){startSave(links,choice,exact,false);}
+        boolean startSave(String links,int choice,int exact,boolean withOffer){
+            if(Transfer.busy||pending>SystemClock.elapsedRealtime()){toast("A download is already running");return false;}
+            if(Build.VERSION.SDK_INT<29){toast("Android 10 or newer required");return false;}
             try{
                 a.startForegroundService(new Intent(a,Transfer.class).putExtra("url",links).putExtra("mode",choice).putExtra("exactHeight",exact).putExtra("tree",prefs.getString("tree","")));
                 pending=SystemClock.elapsedRealtime()+5000;
                 if(page!=0||tab==3){tab=0;page(0);}
                 scroll.scrollTo(0,0);watch.run();
-                notifications();
-            }catch(Exception e){toast("Unable to start transfer");}
+                if(!withOffer)notifications();
+                return true;
+            }catch(Exception e){toast("Unable to start transfer");return false;}
         }
         final Runnable watch=new Runnable(){
             public void run(){

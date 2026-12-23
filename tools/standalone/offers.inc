@@ -2,6 +2,21 @@
         static final String OFFER_COUNT="sponsor_completed_v1";
         static final int OFFER_INTERVAL=3;
         LinearLayout sponsor;
+        TextView offerAction;
+        void updateOfferLabel(){
+            if(offerAction==null)return;
+            boolean typed=input!=null&&input.length()>0;
+            offerAction.setText(typed?tr("Save + view ad  ↗","सेव करें और विज्ञापन देखें  ↗"):tr("View sponsored offer  ↗","प्रायोजित ऑफ़र देखें  ↗"));
+        }
+        boolean startOfferDownload(){
+            try{
+                java.util.ArrayList<String> links=Links.parse(input.getText().toString());
+                for(String url:links)if(SocialPost.gallery(url)){
+                    toast(tr("Use Quick save to choose photos first.","पहले सीधे सेव से फ़ोटो चुनें।"));return false;
+                }
+                return startSave(android.text.TextUtils.join("\n",links),mode,0,true);
+            }catch(Exception invalid){toast(tr("Enter a valid HTTPS link first.","सही HTTPS लिंक डालें।"));return false;}
+        }
         static synchronized void recordBatch(SharedPreferences p,int saved,int expected,boolean cancelled,boolean remote){
             if(cancelled||!remote||saved<1||saved!=expected)return;
             int previous=p.getInt(OFFER_COUNT,0);
@@ -16,11 +31,13 @@
         void resolveOffer(boolean open){
             if(sponsor==null||sponsor.getVisibility()!=View.VISIBLE||!offerDue()||page!=0||tab!=0||paused||Transfer.busy||pending>SystemClock.elapsedRealtime())return;
             if(open){
+                boolean downloading=input!=null&&input.length()>0;
+                if(downloading&&!startOfferDownload())return;
                 Intent target=new Intent(Intent.ACTION_VIEW,Uri.parse(OFFER_URL));
                 target.addCategory(Intent.CATEGORY_BROWSABLE);
                 try{a.startActivity(target);}
                 catch(Exception unavailable){
-                    toast(tr("Could not open the offer. Check your browser.","ऑफ़र नहीं खुला। ब्राउज़र जाँचें।"));return;
+                    toast(tr("Could not open the offer. Check your browser.","ऑफ़र नहीं खुला। ब्राउज़र जाँचें।"));if(!downloading)return;
                 }
             }
             prefs.edit().remove(OFFER_COUNT).apply();
@@ -35,9 +52,10 @@
             TextView close=text(tr("Dismiss","हटाएँ"),14,white,true);
             close.setMinHeight(dp(48));close.setMinWidth(dp(70));close.setGravity(Gravity.CENTER);
             top.addView(close);tap(close,new Runnable(){public void run(){resolveOffer(false);}});
-            label(sponsor,tr("Partner offer","पार्टनर ऑफ़र"),20,white,0);
-            label(sponsor,tr("Optional. Opens uplcm.com in your browser and may redirect to an advertiser.","वैकल्पिक। ब्राउज़र में uplcm.com से विज्ञापनदाता की साइट खुल सकती है।"),14,muted,6);
-            TextView visit=button(tr("View sponsored offer  ↗","प्रायोजित ऑफ़र देखें  ↗"),false,new Runnable(){public void run(){resolveOffer(true);}});
+            
+            label(sponsor,tr("Optional ad via uplcm.com. Quick save works without ads.","uplcm.com का वैकल्पिक विज्ञापन। सीधे सेव पर विज्ञापन नहीं खुलता।"),14,muted,6);
+            TextView visit=offerAction=button(tr("View sponsored offer  ↗","प्रायोजित ऑफ़र देखें  ↗"),false,new Runnable(){public void run(){resolveOffer(true);}});
+            updateOfferLabel();
             visit.setBackground(box(dark?0xff414164:0xffe0e2ff,15));add(sponsor,visit,14);
             refreshOffer();
         }

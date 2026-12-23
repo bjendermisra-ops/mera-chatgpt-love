@@ -211,4 +211,32 @@ public class ScreenTest {
   a.home.refreshOffer();assertEquals(View.VISIBLE,a.home.sponsor.getVisibility());
   a.home.resetLocal(false);assertFalse(a.home.offerDue());
  }
+
+ @Test public void optionalAdStartsOneTransfer(){
+  a.home.page(0);completeOnline();completeOnline();completeOnline();
+  a.home.input.setText("https://example.org/clip.mp4");
+  View v=find(a.home.sponsor,"Save + view ad");assertNotNull(v);
+  v.performClick();v.performClick();
+  android.content.Intent transfer=Shadows.shadowOf(a).getNextStartedService();
+  assertNotNull(transfer);assertEquals("https://example.org/clip.mp4",transfer.getStringExtra("url"));
+  assertNull(Shadows.shadowOf(a).getNextStartedService());
+  android.content.Intent browser=Shadows.shadowOf(a).getNextStartedActivity();
+  assertEquals(FlowActivity.Home.OFFER_URL,browser.getDataString());assertNull(browser.getExtras());
+  assertNull(Shadows.shadowOf(a).getNextStartedActivity());assertFalse(a.home.offerDue());
+ }
+ @Test public void invalidOfferStopsBoth(){
+  a.home.page(0);completeOnline();completeOnline();completeOnline();
+  a.home.input.setText("bad link");a.home.offerAction.performClick();
+  assertNull(Shadows.shadowOf(a).getNextStartedActivity());assertNull(Shadows.shadowOf(a).getNextStartedService());
+  assertTrue(a.home.offerDue());a.home.resolveOffer(false);
+ }
+ @Test public void plainQuickSaveDoesNotLaunchAd(){
+  a.home.page(0);completeOnline();completeOnline();completeOnline();
+  a.home.input.setText("https://example.org/clip.mp4");a.home.submit(true);
+  assertNotNull(Shadows.shadowOf(a).getNextStartedService());
+  android.content.Intent prompt=Shadows.shadowOf(a).getNextStartedActivity();
+  if(prompt!=null)assertEquals("android.content.pm.action.REQUEST_PERMISSIONS",prompt.getAction());
+  assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+  a.home.prefs.edit().remove(FlowActivity.Home.OFFER_COUNT).apply();
+ }
 }

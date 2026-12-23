@@ -1,6 +1,10 @@
-# FlowSave Studio 4.7
+# FlowSave Studio 4.8
 
-Independent Android downloader for media you own or have permission to save. Ads are disabled across the web companion and Android guides. Media processing runs on the device. This is an experimental test build.
+Independent Android downloader for media you own or have permission to save. The download tool is ad-free. Guide ads require explicit consent. Media processing runs on the device. This is an experimental test build.
+
+## Version 4.8
+
+After three completed online batches, Home offers an optional Save + view ad action for entered links. This starts a regular foreground transfer and opens the SmartLink externally. It is not a rewarded video and grants no benefit. Quick save and the format selector remain independent. Guide pages may request In-Page Push and Vignette after opt-in. The loader waits 30 minutes between successful script loads per zone in the same browser. Ad inventory and frequency within a loaded script are provider-controlled. Review approval before distribution.
 
 ## Version 4.7
 
@@ -33,7 +37,7 @@ The standalone generator rewrites the template package in the output Java, launc
 
 ```sh
 python tools/standalone/build.py "$TEMPLATE" "$AARS" arm64-v8a
-python tools/standalone/check.py FlowSave-Studio-4.7.swb "$OUT" "$ECJ" "$ANDROID_JAR"
+python tools/standalone/check.py FlowSave-Studio-4.8.swb "$OUT" "$ECJ" "$ANDROID_JAR"
 ```
 
 For 32-bit ARM replace arm64-v8a with armeabi-v7a and check the corresponding suffixed SWB. Compile host tests with their package declaration changed to the generated package. This checks Java syntax with a minimal launcher. It does not create a signed Android App Bundle.
@@ -77,7 +81,7 @@ Instagram post links now prefer public embed carousel entries in source order. E
 
 Run RoutingTest.java alongside WebMediaTest.java against the compiled standalone classes with android-all 15. Pass a local public embed HTML snapshot of the recorded 15-photo post as the optional RoutingTest argument. The recorded snapshot passed 101 routing and carousel checks, including 16 live-fixture assertions. The 15 JPEG downloads passed the additional format checks. Both ARM builds passed host checks. Verify app visibility and folder grants on Android devices before distribution.
 
-Choose the standard SWB for ARM64 or FlowSave-Studio-4.7-armeabi-v7a.swb for 32-bit ARM. Each contains one runtime. Both target Android 10 or later and retain the same package and version code. Build with the same signing key for upgrades. To regenerate the 32-bit variant pass the local AAR folder containing library.aar and ffmpeg.aar as the second builder argument and armeabi-v7a as the third.
+Choose the standard SWB for ARM64 or FlowSave-Studio-4.8-armeabi-v7a.swb for 32-bit ARM. Each contains one runtime. Both target Android 10 or later and retain the same package and version code. Build with the same signing key for upgrades. To regenerate the 32-bit variant pass the local AAR folder containing library.aar and ffmpeg.aar as the second builder argument and armeabi-v7a as the third.
 
 - Status uses a read grant for the selected WhatsApp or Business Media or .Statuses tree. Select individual files when the system picker hides the folder. The first 120 matching documents appear in pages of 20. Use the system viewer for local previews and Library to share saved items.
 - Tools reads public HTTPS metadata and direct links. It supports Open Graph, Twitter image tags, selected JSON-LD media attributes and four YouTube thumbnail variants. The parser reads the first 768 KiB of HTML and returns up to 20 distinct links. Dynamic, private and login-only carousels can be missing or incomplete. No authenticated scraping or background clipboard monitoring.
@@ -92,7 +96,7 @@ A single host run on a 120-second stereo AAC fixture took 2.43 s for HQ MP3, 1.8
 
 ## Web companion
 
-The guides at https://flowsave-web-gilt.vercel.app/ and /saved.html contain no ad placements. The legacy script is inert. The /save.html browser tool supports a single direct HTTPS audio or video file up to 64 MiB, subject to source CORS permissions. See /privacy.html for the current privacy notice. Reassess actual release behavior and Play declarations before distribution.
+The guides at https://flowsave-web-gilt.vercel.app/ and /saved.html use guide-ads.js after consent. The legacy script is inert. The /save.html browser tool supports a single direct HTTPS audio or video file up to 64 MiB, subject to source CORS permissions. See /privacy.html for the current privacy notice. Reassess actual release behavior and Play declarations before distribution.
 
 ## Interface
 
@@ -116,11 +120,11 @@ A host test with a vertical Short returned six sizes through 720 x 1280. The sou
 
 ## Single Sketchware project
 
-Import FlowSave-Studio-4.7.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Verify the package selected in the generator before building. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
+Import FlowSave-Studio-4.8.swb as a new Sketchware Pro project and build with the Java 7 compiler and modern Android SDK. Verify the package selected in the generator before building. Use Android 10+ on ARM64. The SWB includes the Java activity, foreground service, manifest entries, extraction script and native runtime. No companion APK or separately imported local library is needed by this design. Allow room for first-run extraction (about 120 MB) plus temporary files and finished media.
 
 Paste an authorized direct media link and tap Quick save. Check the per-link results and Files > Downloads > FlowSave. Use Save to for a chosen folder. Select MP3 · Fast or MP3 · High quality for audio extraction. Only save authorized media. A URL can still fail because a source restricts downloads, requires login or changes its format.
 
-To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-4.7.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
+To regenerate the standalone archive, install pycryptodome, run `python tools/engine.py`, then `python tools/standalone/build.py /path/to/original.swb` with the original blank NewProject59 template. The generator verifies the SHA-256 of both native dependency packages. Run `python tools/standalone/check.py FlowSave-Studio-4.8.swb /tmp/flow-test /path/to/ecj-3.33.0.jar /path/to/android.jar` in a fresh directory to check Java 7 compatibility.
 
 Each 4.3 archive was unpacked, compiled in a minimal launcher harness (109 Java 7 class files), passed through D8 and AAPT2, and checked as an unsigned test archive. This checks packaging and source syntax. Import in Sketchware Pro and execution of Android native binaries on a phone remain unverified. The host checks below cover the underlying media script. No platform-wide success guarantee is implied.
 
