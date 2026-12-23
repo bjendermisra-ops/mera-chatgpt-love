@@ -1,6 +1,12 @@
-# FlowSave Studio 5.1
+# FlowSave Studio 5.2
 
-Independent Android downloader for media you own or have permission to save. The download tool is ad-free. Guide ads require explicit consent. Media processing runs on the device. This is an experimental test build.
+Independent Android downloader for media you own or have permission to save. Home uses Unity test ads. Guide ads require explicit consent. Media processing runs on the device. This is an experimental test build.
+
+## Version 5.2 – SketchwareX test build
+
+Set UNITY_TEMPLATE_SWB to the private path of the SketchwareX export with Unity 4.22.0 installed before running tools/standalone/build.py. Do not commit the template. The build copies the Unity local library, enables Unity test settings and excludes unrelated project credentials. The ad code uses typed Unity calls. Run tools/standalone/check.py with the SWB, output path, ECJ jar and Android API jar to compile with Java 8 against the packaged SDK.
+
+Verify that SketchwareX resolves the SDK transitive dependencies and merges the Unity manifest. Device checks include the Home banner, Settings > Preview test interstitial, Settings > Pause Home ads, skipped and completed rewards, and missing network recovery. Inspect Settings > Ad diagnostics. The test build does not establish ad fill or production eligibility.
 
 ## Version 5.1 – Android test build
 

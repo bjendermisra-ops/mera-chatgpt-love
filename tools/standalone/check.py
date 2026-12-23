@@ -8,6 +8,13 @@ out=Path(target);out.mkdir(parents=True,exist_ok=True)
 key=b'sketchwaresecure'
 with zipfile.ZipFile(swb) as z:
     assert not z.testzip()
+    sdk=out/'unity-4.22.jar'
+    sdk.write_bytes(z.read('local_libs/unity-ads-v4.22.0/classes.jar'))
+    import os
+    android+=os.pathsep+str(sdk)
+    lib=unpad(AES.new(key,AES.MODE_CBC,key).decrypt(z.read('data/library')),16).decode()
+    ad=json.loads(lib.split('@admob')[1].split('@')[0])
+    assert ad['useYn']=='Y' and ad['configurations']['unity_enabled'] and ad['configurations']['unity_test_mode']
     pkg=json.loads(unpad(AES.new(key,AES.MODE_CBC,key).decrypt(z.read("project")),16))["my_sc_pkg_name"]
     assert pkg==("com.allinone.pdf.image.tools.calculator" if "-RequestedID" in swb else "com.devsantosh.flowsave")
     assert all(b'com.my.newproject59' not in z.read(n) for n in z.namelist() if n.endswith('.java'))
@@ -27,7 +34,7 @@ java=out/'data/files/java'
 (java/'MainActivity.java').write_text('package '+pkg+'; public class MainActivity extends android.app.Activity { protected void onCreate(android.os.Bundle b){super.onCreate(b);'+code+'}}')
 files=list(java.glob('*.java'))
 assert len(files)==11
-subprocess.run(['java','-jar',ecj,'-1.7','-proc:none','-warn:none','-cp',android,'-d',str(out/'classes')]+list(map(str,files)),check=True)
+subprocess.run(['java','-jar',ecj,'-1.8','-proc:none','-warn:none','-cp',android,'-d',str(out/'classes')]+list(map(str,files)),check=True)
 classes=list((out/'classes').rglob('*.class'))
-assert classes and all(f.read_bytes()[6:8]==bytes([0,51]) for f in classes)
-print('Java 7:',len(classes),'class files')
+assert classes and all(f.read_bytes()[6:8]==bytes([0,52]) for f in classes)
+print('Java 8:',len(classes),'class files')

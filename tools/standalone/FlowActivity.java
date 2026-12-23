@@ -1,6 +1,10 @@
 package com.my.newproject59;
 
 import android.app.*;
+import com.unity3d.ads.*;
+import com.unity3d.services.banners.BannerView;
+import com.unity3d.services.banners.UnityBannerSize;
+import com.unity3d.services.banners.BannerErrorInfo;
 import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.*;

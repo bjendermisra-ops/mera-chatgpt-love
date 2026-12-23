@@ -17,8 +17,7 @@
             if(inter.ready())inter.show();
             else if(!sdkReady&&homeAllowed()&&homeWeb==null)loadHomeAd(true);
         }
-        // Resolve Unity at runtime because Sketchware backups reference device-local libraries.
-        static final String GAME="6088062", ADS="com.unity3d.ads.", BANNERS="com.unity3d.services.banners.";
+        static final String GAME="6088062";
         static final boolean TEST_MODE=true;
         boolean disposed,initializing,sdkReady,showing;
         int initSeq,showSeq,initFailures,bannerFailures;
@@ -36,22 +35,14 @@
                 &&viewer==null&&placementDialog==null;
         }
         static long retryDelay(int n){return Math.min(300000L,5000L<<Math.min(n,6));}
-        interface Event {void fire(String name,Object[] args);}
-        Object listen(Class<?> type,final Event event){
-            return java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),new Class<?>[]{type},new java.lang.reflect.InvocationHandler(){
-                public Object invoke(Object proxy,java.lang.reflect.Method method,final Object[] args){
-                    final String name=method.getName();
-                    if(name.equals("hashCode"))return System.identityHashCode(proxy);
-                    if(name.equals("equals"))return proxy==args[0];
-                    if(name.equals("toString"))return "FlowSave Unity listener";
-                    adHandler.post(new Runnable(){public void run(){if(!disposed)event.fire(name,args);}});
-                    return null;
-                }
-            });
+        static String reason(Throwable error){
+            String msg=error.getMessage();
+            return error.getClass().getSimpleName()+(msg==null?"":" "+msg.substring(0,Math.min(160,msg.length())));
         }
-        static String reason(Throwable t){
-            Throwable c=t.getCause()==null?t:t.getCause();
-            return c.getClass().getSimpleName();
+        void initialized(){
+            initializing=false;sdkReady=true;initFailures=0;sdkState="Ready · "+UnityAds.getVersion();
+            if(bannerFrame!=null)bannerFrame.setVisibility(View.INVISIBLE);
+            releasePlacement();tickAds();
         }
         void tickAds(){
             if(disposed||paused||a.isFinishing()||a.isDestroyed())return;
@@ -65,6 +56,8 @@
             if(!Transfer.busy){inter.preload(now);reward.preload(now);}
             if(page==0&&tab==0&&bannerFrame==null&&!adBreak()&&input!=null&&input.length()==0&&sheet==null&&!active){page(0);return;}
             if(bannerView!=null&&bannerDeadline>0&&now>=bannerDeadline)bannerFailure("Timeout");
+            if(bannerFrame!=null&&bannerView==null&&bannerFrame.getVisibility()==View.GONE&&now>=bannerRetry)bannerFrame.setVisibility(View.INVISIBLE);
+            if(bannerFrame!=null&&bannerFrame.getWidth()>0&&bannerFrame.getWidth()<dp(320))bannerState="Needs 320dp width";
             if(bannerFrame!=null&&bannerView==null&&homeWeb==null&&now>=bannerRetry&&page==0&&tab==0
                 &&bannerFrame.getWidth()>=dp(320)&&bannerFrame.isAttachedToWindow())loadBanner();
         }
@@ -75,16 +68,17 @@
         void initUnity(){
             final int seq=++initSeq;initializing=true;sdkState="Connecting";
             try{
-                Class<?> sdk=Class.forName(ADS+"UnityAds");
-                if(Boolean.TRUE.equals(sdk.getMethod("isInitialized").invoke(null))){initializing=false;sdkReady=true;sdkState="Initialized";if(bannerFrame!=null)bannerFrame.setVisibility(View.INVISIBLE);releasePlacement();return;}
-                Class<?> listener=Class.forName(ADS+"IUnityAdsInitializationListener");
-                Object cb=listen(listener,new Event(){public void fire(String name,Object[] args){
-                    if(seq!=initSeq||!initializing)return;
-                    if(name.equals("onInitializationComplete")){
-                        initializing=false;sdkReady=true;sdkState="Ready";if(bannerFrame!=null)bannerFrame.setVisibility(View.INVISIBLE);releasePlacement();tickAds();
-                    }else initFailure("Init failed: "+args[0]);
-                }});
-                sdk.getMethod("initialize",Context.class,String.class,Boolean.TYPE,listener).invoke(null,a.getApplicationContext(),GAME,TEST_MODE,cb);
+                if(UnityAds.isInitialized()){initialized();return;}
+                UnityAds.initialize(a.getApplicationContext(),GAME,TEST_MODE,new IUnityAdsInitializationListener(){
+                    public void onInitializationComplete(){adHandler.post(new Runnable(){public void run(){
+                        if(!disposed&&seq==initSeq&&initializing)initialized();
+                    }});}
+                    public void onInitializationFailed(final UnityAds.UnityAdsInitializationError error,final String message){
+                        adHandler.post(new Runnable(){public void run(){
+                            if(!disposed&&seq==initSeq&&initializing)initFailure(error+" "+message);
+                        }});
+                    }
+                });
                 adHandler.postDelayed(new Runnable(){public void run(){if(initializing&&seq==initSeq)initFailure("Init timeout");}},22000L);
             }catch(Exception e){initFailure("Check Unity SDK: "+reason(e));}
             catch(LinkageError e){initFailure("Dependency: "+reason(e));}
@@ -93,7 +87,7 @@
             View old=bannerView;bannerView=null;bannerDeadline=0;
             if(old==null)return;
             if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
-            try{old.getClass().getMethod("destroy").invoke(old);}catch(Exception ignored){}catch(LinkageError ignored){}
+            try{((BannerView)old).destroy();}catch(Exception ignored){}catch(LinkageError ignored){}
         }
         void bannerFailure(String msg){
             dropBanner();bannerState=msg;bannerRetry=SystemClock.elapsedRealtime()+retryDelay(bannerFailures++);
@@ -101,20 +95,26 @@
         }
         void loadBanner(){
             try{
-                Class<?> cls=Class.forName(BANNERS+"BannerView"),size=Class.forName(BANNERS+"UnityBannerSize"),listener=Class.forName(BANNERS+"BannerView$IListener");
-                Object format=size.getConstructor(Integer.TYPE,Integer.TYPE).newInstance(320,50);
-                final View v=(View)cls.getConstructor(Context.class,String.class,size).newInstance(a,"Banner_Android",format);
-                bannerView=v;bannerState="Loading";bannerDeadline=SystemClock.elapsedRealtime()+25000;
-                cls.getMethod("setListener",listener).invoke(v,listen(listener,new Event(){public void fire(String name,Object[] args){
-                    if(v!=bannerView)return;
-                    if(name.equals("onBannerFailedToLoad"))bannerFailure("No fill or load failure");
-                    else if(name.equals("onBannerLoaded")||name.equals("onBannerShown")){
-                        bannerState=name.equals("onBannerShown")?"Showing":"Loaded";bannerFailures=0;bannerDeadline=0;
+                final BannerView v=new BannerView(a,"Banner_Android",new UnityBannerSize(320,50));
+                bannerView=v;bannerState="Loading";bannerDeadline=SystemClock.elapsedRealtime()+25000L;
+                v.setListener(new BannerView.IListener(){
+                    void report(final String state){adHandler.post(new Runnable(){public void run(){
+                        if(disposed||bannerView!=v)return;
+                        bannerState=state;bannerFailures=0;bannerDeadline=0;
+                    }});}
+                    public void onBannerLoaded(BannerView b){report("Loaded");}
+                    public void onBannerShown(BannerView b){report("Showing");}
+                    public void onBannerClick(BannerView b){}
+                    public void onBannerLeftApplication(BannerView b){}
+                    public void onBannerFailedToLoad(BannerView b,final BannerErrorInfo error){
+                        adHandler.post(new Runnable(){public void run(){
+                            if(!disposed&&bannerView==v)bannerFailure(error.errorCode+" "+error.errorMessage);
+                        }});
                     }
-                }}));
+                });
                 bannerFrame.setVisibility(View.VISIBLE);
                 bannerFrame.addView(v,new FrameLayout.LayoutParams(dp(320),dp(50),Gravity.CENTER));
-                cls.getMethod("load").invoke(v);
+                v.load();
             }catch(Exception e){bannerFailure(reason(e));}catch(LinkageError e){bannerFailure(reason(e));}
         }
         final class VideoSlot {
@@ -129,40 +129,48 @@
                 if(ready()||deadline>0||now<retry)return;
                 final int token=++seq;deadline=now+25000L;state="Loading";
                 try{
-                    Class<?> listener=Class.forName(ADS+"IUnityAdsLoadListener");
-                    Class.forName(ADS+"UnityAds").getMethod("load",String.class,listener).invoke(null,id,listen(listener,new Event(){
-                        public void fire(String method,Object[] args){
-                            if(seq!=token||deadline==0||!id.equals(args[0]))return;
-                            if(method.equals("onUnityAdsAdLoaded")){
-                                deadline=0;until=SystemClock.elapsedRealtime()+1500000L;failures=0;state="Ready";
-                            }else fail("Load: "+args[1]);
+                    UnityAds.load(id,new IUnityAdsLoadListener(){
+                        public void onUnityAdsAdLoaded(final String unit){adHandler.post(new Runnable(){public void run(){
+                            if(disposed||token!=seq||deadline==0||!id.equals(unit))return;
+                            deadline=0;until=SystemClock.elapsedRealtime()+1500000L;failures=0;state="Ready";
+                        }});}
+                        public void onUnityAdsFailedToLoad(final String unit,final UnityAds.UnityAdsLoadError error,final String message){
+                            adHandler.post(new Runnable(){public void run(){
+                                if(!disposed&&seq==token&&deadline>0&&id.equals(unit))fail(error+" "+message);
+                            }});
                         }
-                    }));
+                    });
                 }catch(Exception e){fail(reason(e));}catch(LinkageError e){fail(reason(e));}
             }
             void show(){
                 if(!ready()||!safeAdBreak()||adBreak())return;
                 final int token=++showSeq;showing=true;until=0;state="Opening";showDeadline=SystemClock.elapsedRealtime()+180000L;
                 try{
-                    Class<?> listener=Class.forName(ADS+"IUnityAdsShowListener"),options=Class.forName(ADS+"UnityAdsShowOptions");
-                    Class.forName(ADS+"UnityAds").getMethod("show",Activity.class,String.class,options,listener).invoke(null,a,id,options.getConstructor().newInstance(),listen(listener,new Event(){
-                        public void fire(String method,Object[] args){
-                            if(!showing||token!=showSeq||!id.equals(args[0]))return;
-                            if(method.equals("onUnityAdsShowStart")){
-                                state="Showing";prefs.edit().putLong("fs_last_full",System.currentTimeMillis()).apply();return;
-                            }
-                            if(method.equals("onUnityAdsShowClick"))return;
-                            showing=false;showSeq++;
-                            if(method.equals("onUnityAdsShowFailure")){fail("Show: "+args[1]);return;}
-                            state="Closed";
-                            if(rewarded&&method.equals("onUnityAdsShowComplete")&&"COMPLETED".equals(String.valueOf(args[1]))){
-                                prefs.edit().putLong("fs_pause_ads",System.currentTimeMillis()+1800000L).apply();
-                                dropBanner();releasePlacement();toast(tr("Home ads paused for 30 minutes","होम विज्ञापन 30 मिनट बंद"));
-                                if(page==2)page(2);
-                            }
-                            tickAds();
+                    UnityAds.show(a,id,new UnityAdsShowOptions(),new IUnityAdsShowListener(){
+                        boolean valid(String unit){return !disposed&&showing&&token==showSeq&&id.equals(unit);}
+                        public void onUnityAdsShowStart(final String unit){adHandler.post(new Runnable(){public void run(){
+                            if(!valid(unit))return;
+                            state="Showing";prefs.edit().putLong("fs_last_full",System.currentTimeMillis()).apply();
+                        }});}
+                        public void onUnityAdsShowClick(String unit){}
+                        public void onUnityAdsShowFailure(final String unit,final UnityAds.UnityAdsShowError error,final String message){
+                            adHandler.post(new Runnable(){public void run(){
+                                if(valid(unit)){showing=false;showSeq++;fail(error+" "+message);}
+                            }});
                         }
-                    }));
+                        public void onUnityAdsShowComplete(final String unit,final UnityAds.UnityAdsShowCompletionState result){
+                            adHandler.post(new Runnable(){public void run(){
+                                if(!valid(unit))return;
+                                showing=false;showSeq++;state="Closed";
+                                if(rewarded&&result==UnityAds.UnityAdsShowCompletionState.COMPLETED){
+                                    prefs.edit().putLong("fs_pause_ads",System.currentTimeMillis()+1800000L).apply();
+                                    dropBanner();releasePlacement();toast(tr("Home ads paused for 30 minutes","होम विज्ञापन 30 मिनट बंद"));
+                                    if(page==2)page(2);
+                                }
+                                tickAds();
+                            }});
+                        }
+                    });
                 }catch(Exception e){showing=false;fail(reason(e));}catch(LinkageError e){showing=false;fail(reason(e));}
             }
         }
@@ -172,6 +180,11 @@
                 if(prefs.getInt(HOME_ADS,0)==-1){toast("Home ads are off");return;}
                 if(!reward.ready()||!safeAdBreak()){toast(tr("Video not ready. Try later.","वीडियो अभी उपलब्ध नहीं है।"));tickAds();return;}
                 reward.show();
+            }});
+            if(TEST_MODE)option("Preview test interstitial","Check Unity without a download",new Runnable(){public void run(){
+                if(prefs.getInt(HOME_ADS,0)==-1||adBreak()){toast("Home ads are paused");return;}
+                if(!inter.ready()||!safeAdBreak()){tickAds();toast("Not ready: "+sdkState+" / "+inter.state);return;}
+                inter.show();
             }});
             option(tr("Ad diagnostics","विज्ञापन स्थिति"),"Unity · "+(TEST_MODE?"Test":"Production")+" · "+sdkState,new Runnable(){public void run(){
                 alert().setTitle("Ad diagnostics").setMessage("Unity: "+sdkState+"\nBanner: "+bannerState+"\nInterstitial: "+inter.state+"\nReward: "+reward.state+"\nSuccessful batches: "+prefs.getInt(OFFER_COUNT,0)+"/3\nMonetag Home: "+delivery).setPositiveButton("OK",null).show();
@@ -220,7 +233,7 @@
             if(adBreak()||prefs.getInt(HOME_ADS,0)==-1)return;
             bannerFrame=new FrameLayout(a);
             bannerFrame.setVisibility(View.INVISIBLE);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));lp.topMargin=dp(20);stack.addView(bannerFrame,lp);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));lp.topMargin=dp(20);lp.leftMargin=lp.rightMargin=-dp(18);stack.addView(bannerFrame,lp);
             if(sdkReady)return;
             placement=col();placement.setVisibility(View.GONE);add(stack,placement,16);
             if(!delivery.isEmpty()){renderSlot();return;}
