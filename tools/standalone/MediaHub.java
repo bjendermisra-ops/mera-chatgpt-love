@@ -178,6 +178,7 @@ final class MediaHub {
         if(SocialPost.gallery(link))h.option("Open "+SocialPost.name(link),"View the original post",new Runnable(){public void run(){h.launch(link);}});
         if(!link.isEmpty()&&SocialPost.youtube(link)==null)h.option("Audio & video formats","Open the regular download sheet",new Runnable(){public void run(){String s=link;h.tab=0;h.page(0);h.input.setText(s);h.reviewFormats(s);}});
         if(!found.isEmpty()){
+            if(WebMedia.redditPost(link))hint("Reddit may expose only a cover or a partial gallery. Use Audio & video formats for video posts.");
             if(SocialPost.fbPost(link)&&found.size()>1)hint("Public Facebook previews only. Open Facebook to see whether the album has more photos.");
             if((InstagramPost.code(link)!=null||SocialPost.fbPost(link))&&found.size()==1)hint("Only a public preview is available. This may not be the full post.");
             display(found,false);
@@ -202,7 +203,7 @@ final class MediaHub {
                     found=results;h.page(4);
                 }});
             }catch(Exception e){
-                final String reason=Links.failure(e);
+                final String reason="Reddit verification required".equals(e.getMessage())?"Reddit requires verification. Open the original post in Reddit.":Links.failure(e);
                 a.runOnUiThread(new Runnable(){public void run(){if(current(token)){
                     loading=false;
                     state.setText(SocialPost.fbPost(target)&&(reason.contains("login")||reason.contains("403"))?

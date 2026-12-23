@@ -137,4 +137,20 @@ public class ScreenTest {
   assertTrue(Links.retryable(Links.failure(new java.net.SocketTimeoutException())));
   assertNull(SocialPost.youtube("https://youtube.com/shorts/Nkmwkje7z50"));
  }
+ @Test public void librarySearchAndPlayer(){
+  a.home.prefs.edit().putString("history","[null,{'uri':'content://media/video/1','name':'Sample_clip.mp4'},{'uri':'content://media/audio/2','name':'Song.mp3'}]").commit();
+  a.home.libraryQuery="sample clip";a.home.page(1);
+  assertNotNull(find(a.home.stack,"Sample clip"));assertNull(find(a.home.stack,"Song.mp3"));
+  View t=find(a.home.stack,"Sample clip");
+  ((View)t.getParent().getParent()).performClick();
+  assertTrue(a.home.viewer.isShowing());assertNotNull(a.home.playback);
+  assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+  a.home.viewer.dismiss();
+  a.home.libraryQuery="missing";a.home.page(1);assertNotNull(find(a.home.stack,"No matching files"));
+  a.home.prefs.edit().remove("history").commit();
+ }
+ @Test public void redditTools(){
+  a.home.hub.link="https://www.reddit.com/r/CarsIndia/s/dY6HtBju3i";
+  a.home.page(4);assertNotNull(find(a.home.stack,"Open Reddit"));assertNotNull(find(a.home.stack,"Audio & video formats"));
+ }
 }

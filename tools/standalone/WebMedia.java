@@ -32,6 +32,67 @@ final class WebMedia {
         return "https".equalsIgnoreCase(u.getScheme())&&h!=null&&h.indexOf('.')>0&&u.getRawUserInfo()==null
             &&(u.getPort()==-1||u.getPort()==443)&&u.toString().length()<=8192;
     }
+    static boolean reddit(URI u){
+        return allowed(u)&&u.getHost().matches("(?i)(?:(?:www|old|m|new)[.])?reddit[.]com");
+    }
+    static boolean redditPost(String link){
+        try{
+            URI u=new URI(link);
+            return reddit(u)&&u.getPath().matches("/(?:r/[A-Za-z0-9_]+/)?(?:comments|gallery|s)/[A-Za-z0-9]+(?:/.*)?")
+                ||allowed(u)&&"redd.it".equalsIgnoreCase(u.getHost())&&u.getPath().matches("/[A-Za-z0-9]+/?");
+        }catch(Exception ignored){return false;}
+    }
+    static String permalink(URI u){
+        if(!reddit(u))return null;
+        Matcher m=Pattern.compile("^/(?:r/([A-Za-z0-9_]+)/)?comments/([a-z0-9]+)(?:/.*)?$").matcher(u.getPath());
+        if(!m.matches())return null;
+        return "https://www.reddit.com/"+(m.group(1)==null?"":"r/"+m.group(1)+"/")+"comments/"+m.group(2)+"/";
+    }
+    static String resolveReddit(String link)throws Exception{
+        if(!redditPost(link))return link;
+        URI u=new URI(link);
+        if("redd.it".equalsIgnoreCase(u.getHost()))return "https://www.reddit.com/comments/"+u.getPath().split("/")[1]+"/";
+        if(!u.getPath().contains("/s/")||permalink(u)!=null)return link;
+        HttpsURLConnection c=(HttpsURLConnection)u.toURL().openConnection();
+        try{
+            c.setConnectTimeout(5000);c.setReadTimeout(6500);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+            int code=c.getResponseCode();
+            if(code==403||code==429)throw new IOException("HTTP "+code);
+            String next=c.getHeaderField("Location");
+            if(code>=300&&code<400&&next!=null){
+                String result=permalink(u.resolve(next));if(result!=null)return result;
+            }
+            return link;
+        }finally{c.disconnect();}
+    }
+    static void redditPhotos(String html,URI base,LinkedHashMap<String,String> out){
+        Matcher id=Pattern.compile("/(?:comments|gallery)/([a-z0-9]+)(?:/|$)").matcher(base.getPath());
+        if(!reddit(base)||!id.find())return;
+        String marker="t3_"+id.group(1);
+        int start=html.indexOf("<shreddit-post ");
+        if(start<0)return;
+        int end=html.indexOf('>',start);
+        if(end<0||!html.substring(start,end).contains("\""+marker+"\""))return;
+        int stop=html.indexOf("</shreddit-post>",end);
+        if(stop<0)return;
+        String post=html.substring(end,stop);
+        int gallery=post.indexOf("<gallery-carousel");
+        if(gallery<0)return;
+        int finish=post.indexOf("</gallery-carousel>",gallery);
+        if(finish<0)return;
+        Matcher tags=Pattern.compile("(?i)<img\\b[^>]{0,4096}?\\ssrc=[\"']([^\"']{1,8192})[\"']").matcher(post.substring(gallery,finish));
+        LinkedHashMap<String,String> photos=new LinkedHashMap<String,String>();
+        HashSet<String> seen=new HashSet<String>();
+        while(tags.find()&&photos.size()<LIMIT){
+            String url=tags.group(1).replace("&amp;","&");
+            try{
+                URI u=new URI(url);
+                if(allowed(u)&&u.getHost().matches("(?:i|preview)[.]redd[.]it")&&image(url)&&seen.add(u.getPath()))
+                    photos.put(url,"Photo  "+(photos.size()+1));
+            }catch(Exception ignored){}
+        }
+        if(photos.size()>out.size()){out.clear();out.putAll(photos);}
+    }
     static HttpsURLConnection get(String url)throws Exception{
         URI u=new URI(url);
         for(int i=0;i<4;i++){
@@ -165,6 +226,10 @@ final class WebMedia {
                     if(SocialPost.fbPost(link)&&html.contains("id=\"login_form\"")&&!html.contains("og:image"))throw new IOException("Facebook login required");
                     parse(html,c.getURL().toURI(),out);structured(html,c.getURL().toURI(),out);
                     if(SocialPost.fbPost(link))SocialPost.facebookPhotos(html,out);
+                    if(redditPost(link)){
+                        if(html.contains("js_challenge"))throw new IOException("Reddit verification required");
+                        redditPhotos(html,c.getURL().toURI(),out);
+                    }
                 }
             }
         }finally{c.disconnect();}

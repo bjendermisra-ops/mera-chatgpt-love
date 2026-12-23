@@ -33,9 +33,9 @@ final class SocialPost {
         }catch(Exception ignored){}
         return null;
     }
-    static boolean gallery(String s){return youtube(s)!=null||fbPost(s)||InstagramPost.code(s)!=null;}
+    static boolean gallery(String s){return WebMedia.redditPost(s)||youtube(s)!=null||fbPost(s)||InstagramPost.code(s)!=null;}
     static String name(String link){
-        return youtube(link)!=null?"YouTube":fbPost(link)?"Facebook":InstagramPost.code(link)!=null?"Instagram":"Source";
+        return WebMedia.redditPost(link)?"Reddit":youtube(link)!=null?"YouTube":fbPost(link)?"Facebook":InstagramPost.code(link)!=null?"Instagram":"Source";
     }
     static String image(JSONObject item){
         if(item==null)return null;

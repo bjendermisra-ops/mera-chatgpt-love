@@ -1,6 +1,12 @@
-# FlowSave Studio 4.4
+# FlowSave Studio 4.5
 
 Independent Android downloader for media you own or have permission to save. Ads are disabled across the web companion and Android guides. Media processing runs on the device. This is an experimental test build.
+
+## Version 4.5
+
+Library supports local filename search and in-app previews of saved images, audio and video. External file browsing and sharing remain explicit actions. Reddit post links open Media tools with separate options for public previews and audio/video formats. Short URLs can resolve to a canonical Reddit post. Restricted pages and verification challenges can prevent downloads. No browser session is imported.
+
+Both ABI variants compiled in a Java 7 launcher harness and passed D8 plus 138 host checks each. The simulated SDK 29/35 suite passed 44 tests. Physical device playback, 16 KiB compatibility and release signing still need validation. This build is not ready for Play submission.
 
 ## Version 4.4
 

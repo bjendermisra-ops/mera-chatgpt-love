@@ -26,6 +26,18 @@ public class PostTest {
         album.clear();album.put(path+"different.jpg","Image");
         SocialPost.facebookPhotos(html,album);
         check(album.size()==1);
+        check(WebMedia.redditPost("https://www.reddit.com/r/CarsIndia/s/dY6HtBju3i"));
+        check(!WebMedia.redditPost("https://reddit.com.example.org/r/test/s/abc"));
+        check(!WebMedia.redditPost("https://www.reddit.com@evil.example/comments/demo"));
+        check(WebMedia.resolveReddit("https://redd.it/abc123").equals("https://www.reddit.com/comments/abc123/"));
+        java.net.URI post=java.net.URI.create("https://www.reddit.com/r/Test/comments/abc123/title/?share_id=foo");
+        check(WebMedia.permalink(post).equals("https://www.reddit.com/r/Test/comments/abc123/"));
+        check(WebMedia.permalink(java.net.URI.create("https://evil.example/comments/abc123/"))==null);
+        String gallery="<shreddit-post id='t3_abc123'><gallery-carousel><img src='https://i.redd.it/a.jpg'><img src='https://evil.example/a.jpg'><img src='https://preview.redd.it/b.png?a=1&amp;b=2'><img src='https://i.redd.it/a.jpg'></gallery-carousel></shreddit-post>";
+        album.clear();WebMedia.redditPhotos(gallery.replace((char)39,(char)34),post,album);
+        check(album.size()==2&&album.containsKey("https://preview.redd.it/b.png?a=1&b=2"));
+        album.clear();WebMedia.redditPhotos(gallery.replace((char)39,(char)34).replace("abc123","another"),post,album);
+        check(album.isEmpty());
         if(args.length>0){
             InstagramPost.Slides slides;
             try(Reader reader=new InputStreamReader(new FileInputStream(args[0]),"UTF-8")){slides=SocialPost.read(reader,id);}

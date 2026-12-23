@@ -34,7 +34,7 @@ public class FlowActivity extends Activity {
         if(retained instanceof MediaHub.Session)home.hub.restore((MediaHub.Session)retained);
         home.show();
         if(state!=null){
-            home.input.setText(state.getString("draft",""));home.tab=state.getInt("tab");home.filter=state.getInt("filter");home.historyPage=state.getInt("historyPage");home.page(state.getInt("page"));if(home.page==4&&home.hub.loading&&!home.hub.link.isEmpty())home.hub.inspect(home.hub.link);
+            home.input.setText(state.getString("draft",""));home.tab=state.getInt("tab");home.libraryQuery=state.getString("libraryQuery","");home.filter=state.getInt("filter");home.historyPage=state.getInt("historyPage");home.page(state.getInt("page"));if(home.page==4&&home.hub.loading&&!home.hub.link.isEmpty())home.hub.inspect(home.hub.link);
         }
         if(state==null&&"flowsave.library".equals(getIntent().getAction()))home.page(1);
         if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
@@ -51,20 +51,21 @@ public class FlowActivity extends Activity {
     public Object onRetainNonConfigurationInstance(){return home.hub.snapshot();}
     protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
-        out.putInt("filter",home.filter);out.putInt("historyPage",home.historyPage);out.putInt("page",home.page);out.putInt("tab",home.tab);
+        out.putString("libraryQuery",home.libraryQuery);out.putInt("filter",home.filter);out.putInt("historyPage",home.historyPage);out.putInt("page",home.page);out.putInt("tab",home.tab);
         out.putString("draft",home.input==null?home.draft:home.input.getText().toString());
     }
     public void onBackPressed(){
         if(home.page!=0||home.tab!=0){home.tab=0;home.page(0);}else super.onBackPressed();
     }
-    protected void onResume(){super.onResume();if(home!=null){if(home.page==3&&(home.hub.refresh||home.hub.installed()!=home.hub.lastMask)){home.hub.refresh=false;home.page(3);};home.watch.run();}}
-    protected void onPause(){if(home!=null)home.root.removeCallbacks(home.watch);super.onPause();}
+    protected void onResume(){super.onResume();if(home!=null){home.paused=false;if(home.page==3&&(home.hub.refresh||home.hub.installed()!=home.hub.lastMask)){home.hub.refresh=false;home.page(3);};home.watch.run();}}
+    protected void onPause(){if(home!=null){home.paused=true;if(home.playback!=null)home.playback.pause();home.root.removeCallbacks(home.watch);}super.onPause();}
     public void onTrimMemory(int level){
         super.onTrimMemory(level);if(home!=null&&level>=10)home.cache.evictAll();
     }
     protected void onDestroy(){
         if(home!=null){
             home.root.removeCallbacks(home.watch);
+            if(home.viewer!=null)home.viewer.dismiss();
             if(home.guide!=null)home.guide.dismiss();
             if(home.sheet!=null)home.sheet.dismiss();
             home.hub.leave();home.hub.work.shutdownNow();home.images.shutdownNow();home.cache.evictAll();
@@ -375,14 +376,86 @@ public class FlowActivity extends Activity {
             label(labels,name,16,white,0);if(sub.length()>0)label(labels,sub,13,muted,5);r.addView(text("  ›",24,muted,false));
             add(stack,r,0);divider(stack);tap(r,run);
         }
+        Dialog viewer;
+        VideoView playback;
+        String libraryQuery="";
+        void searchFiles(){
+            final EditText search=new EditText(a);
+            search.setSingleLine(true);search.setHint(tr("File name","फ़ाइल का नाम"));search.setText(libraryQuery);
+            alert().setTitle(tr("Search saved files","सेव फ़ाइलें खोजें")).setView(search)
+            .setPositiveButton(tr("Search","खोजें"),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){
+                libraryQuery=search.getText().toString().trim().replace('_',' ').toLowerCase(Locale.ROOT);historyPage=0;page(1);
+            }}).setNeutralButton(tr("Clear","हटाएँ"),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){
+                libraryQuery="";historyPage=0;page(1);
+            }}).setNegativeButton(android.R.string.cancel,null).show();
+        }
+        void preview(final Uri uri,final String name,final boolean audio){
+            if(!"content".equals(uri.getScheme())||a.isFinishing()||a.isDestroyed()){toast("File unavailable");return;}
+            if(viewer!=null)viewer.dismiss();
+            final Dialog dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
+            final LinearLayout panel=col();panel.setBackgroundColor(ink);panel.setPadding(dp(14),dp(16),dp(14),dp(18));
+            panel.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){public WindowInsets onApplyWindowInsets(View v,WindowInsets in){
+                v.setPadding(dp(14)+in.getSystemWindowInsetLeft(),dp(16)+in.getSystemWindowInsetTop(),dp(14)+in.getSystemWindowInsetRight(),dp(18)+in.getSystemWindowInsetBottom());return in;
+            }});
+            TextView caption=label(panel,name.replace('_',' '),17,white,0);caption.setMaxLines(2);caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            final FrameLayout frame=new FrameLayout(a);panel.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
+            final TextView status=text(tr("Opening…","खुल रहा है…"),15,muted,false);status.setGravity(Gravity.CENTER);
+            final String error=tr("Cannot preview this file. It may have moved or need another player.","फ़ाइल नहीं खुली। दूसरा प्लेयर आज़माएँ।");
+            final Runnable external=new Runnable(){public void run(){dialog.dismiss();openFile(uri,audio,false);}};
+            LinearLayout actions=row();add(panel,actions,12);
+            flex(actions,button(tr("Open with","अन्य ऐप"),false,external));actions.addView(new View(a),dp(10),1);
+            flex(actions,button(tr("Close","बंद करें"),true,new Runnable(){public void run(){dialog.dismiss();}}));
+            final VideoView player=WebMedia.image(name)?null:new VideoView(a);
+            if(player!=null)frame.addView(player,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+            frame.addView(status,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
+            dialog.setContentView(panel);
+            dialog.setOnDismissListener(new DialogInterface.OnDismissListener(){public void onDismiss(DialogInterface d){
+                if(player!=null)player.stopPlayback();
+                if(viewer==dialog){viewer=null;playback=null;}
+            }});
+            viewer=dialog;playback=player;dialog.show();
+            if(player==null){
+                final ImageView photo=new ImageView(a);photo.setScaleType(ImageView.ScaleType.FIT_CENTER);frame.addView(photo,-1,-1);
+                images.execute(new Runnable(){public void run(){
+                    Bitmap b=null;
+                    try{b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.getContentResolver(),uri),new ImageDecoder.OnHeaderDecodedListener(){
+                        public void onHeaderDecoded(ImageDecoder d,ImageDecoder.ImageInfo info,ImageDecoder.Source src){
+                            int edge=Math.max(info.getSize().getWidth(),info.getSize().getHeight());
+                            d.setTargetSampleSize(Math.max(1,(edge+1535)/1536));
+                        }
+                    });}catch(Exception ignored){}catch(OutOfMemoryError oom){cache.evictAll();}
+                    final Bitmap result=b;
+                    a.runOnUiThread(new Runnable(){public void run(){
+                        if(viewer!=dialog||!dialog.isShowing())return;
+                        if(result==null)status.setText(error);else{status.setVisibility(View.GONE);photo.setImageBitmap(result);}
+                    }});
+                }});
+            }else{
+                final MediaController controls=new MediaController(a);player.setMediaController(controls);
+                player.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener(){public boolean onError(android.media.MediaPlayer mp,int what,int extra){
+                    controls.hide();player.setVisibility(View.GONE);status.setVisibility(View.VISIBLE);status.setText(error);return true;
+                }});
+                player.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener(){public void onPrepared(android.media.MediaPlayer mp){
+                    if(viewer!=dialog||!dialog.isShowing()||a.isFinishing())return;
+                    status.setText(audio?tr("Audio","ऑडियो"):"");status.setVisibility(audio?View.VISIBLE:View.GONE);
+                    if(!paused)player.start();
+                    controls.show(audio?0:3000);
+                }});
+                try{player.setVideoURI(uri);}catch(Exception e){status.setText(error);}
+            }
+        }
+        boolean paused;
         void library(){
             title(tr("Library","लाइब्रेरी"));
             LinearLayout l=row();add(stack,l,15);
             String[] filters={tr("All","सभी"),tr("Video","वीडियो"),tr("Audio","ऑडियो"),tr("Images","चित्र")};
             for(int i=0;i<4;i++){final int n=i;if(i>0)l.addView(new View(a),dp(6),1);TextView f=button(filters[i],filter==i,new Runnable(){public void run(){filter=n;historyPage=0;page(1);}});f.setSingleLine(true);f.setPadding(dp(3),0,dp(3),0);f.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);flex(l,f);}
-            add(stack,button(tr("Open device downloads","फ़ोन के डाउनलोड खोलें"),false,new Runnable(){public void run(){try{a.startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS"));}catch(Exception e){toast("Open Files / Downloads");}}}),14);
+            add(stack,button(libraryQuery.isEmpty()?tr("Search saved files","सेव फ़ाइलें खोजें"):tr("Search","खोजें")+"  ·  "+libraryQuery,false,new Runnable(){public void run(){searchFiles();}}),14);
             if(historyPage>0)option("Previous files","",new Runnable(){public void run(){historyPage--;page(1);}});
             recent(20);
+            option(tr("Open Files app","Files ऐप खोलें"),tr("Browse device downloads externally","फ़ोन के सभी डाउनलोड देखें"),new Runnable(){public void run(){
+                try{a.startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS"));}catch(Exception e){toast("Open Files / Downloads");}
+            }});
             option(tr("Find saved files","फ़ाइल कहाँ मिलेगी"),location(),new Runnable(){public void run(){showGuide(true);}});
         }
         void recent(int maximum){
@@ -390,8 +463,9 @@ public class FlowActivity extends Activity {
             try{
                 JSONArray list=new JSONArray(prefs.getString("history","[]"));
                 for(int i=0;i<list.length();i++){
-                    final JSONObject item=list.getJSONObject(i);
+                    final JSONObject item=list.optJSONObject(i);if(item==null||item.optString("name").isEmpty()||!item.optString("uri").startsWith("content://"))continue;
                     final String name=item.getString("name");
+                    if(page==1&&!name.replace('_',' ').toLowerCase(Locale.ROOT).contains(libraryQuery))continue;
                     final Uri uri=Uri.parse(item.getString("uri"));
                     String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
                     final boolean audio=ext.matches("mp3|m4a|wav|aac|flac|ogg|opus");
@@ -406,33 +480,36 @@ public class FlowActivity extends Activity {
                     final ImageView art=new ImageView(a);art.setBackground(box(card,12));art.setClipToOutline(true);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     art.setImageResource(audio?android.R.drawable.ic_media_play:android.R.drawable.ic_menu_gallery);
                     l.addView(art,dp(60),dp(60));
-                    if(!audio)thumbnail(uri,art);
+                    if(!audio)thumbnail(uri,art,name);
                     LinearLayout body=col();body.setPadding(dp(12),0,0,0);flex(l,body);
                     TextView t=label(body,name.replace('_',' '),15,white,0);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     label(body,ext.toUpperCase(Locale.ROOT)+"   ·   "+android.text.format.Formatter.formatFileSize(a,item.optLong("bytes"))+"   ·   "+android.text.format.DateFormat.format("dd MMM",item.optLong("time")),12,muted,5);
                     TextView more=text("⋮",24,muted,true);more.setContentDescription("File options");more.setGravity(Gravity.CENTER);l.addView(more,dp(44),dp(50));
-                    tap(l,new Runnable(){public void run(){openFile(uri,audio,false);}});
+                    tap(l,new Runnable(){public void run(){preview(uri,name,audio);}});
                     tap(more,new Runnable(){public void run(){
-                        alert().setTitle(name).setItems(new String[]{"Open","Share file","Remove from history"},new DialogInterface.OnClickListener(){
-                            public void onClick(DialogInterface d,int n){if(n<2)openFile(uri,audio,n==1);else removeHistory(uri);}
+                        alert().setTitle(name).setItems(new String[]{"Preview","Share file","Open with","Remove from history"},new DialogInterface.OnClickListener(){
+                            public void onClick(DialogInterface d,int n){if(n==0)preview(uri,name,audio);else if(n<3)openFile(uri,audio,n==1);else removeHistory(uri);}
                         }).show();
                     }});add(stack,l,13);
                 }
             }catch(Exception ignored){}
             if(count==0&&page==1&&historyPage>0){historyPage=0;page(1);return;}
+            if(count==0&&page==1&&(!libraryQuery.isEmpty()||filter!=0)){label(stack,tr("No matching files","कोई फ़ाइल नहीं मिली"),15,muted,20);return;}
             if(count==0&&page==1)label(stack,tr("New downloads will appear here. Older files are in your device downloads.","नए डाउनलोड यहाँ दिखेंगे। पुरानी फ़ाइलें फ़ोन के डाउनलोड में हैं।"),15,muted,20);
         }
-        void thumbnail(final Uri uri,final ImageView v){
+        void thumbnail(Uri uri,ImageView v){thumbnail(uri,v,"");}
+        void thumbnail(final Uri uri,final ImageView v,final String name){
             final int token=hub.generation;final String key=uri.toString();Bitmap cached=cache.get(key);
             if(cached!=null){v.setImageBitmap(cached);return;}
             images.execute(new Runnable(){public void run(){try{
                 if(Build.VERSION.SDK_INT<29||!hub.current(token))return;Bitmap loaded=null;
                 try{loaded=a.getContentResolver().loadThumbnail(uri,new android.util.Size(160,160),null);}catch(Exception ignored){}
                 if(loaded==null&&hub.current(token)){
-                    String type=a.getContentResolver().getType(uri);
+                    String type=null;try{type=a.getContentResolver().getType(uri);}catch(Exception ignored){}
+                    if(!name.isEmpty()&&(type==null||!(type.startsWith("video/")||type.startsWith("image/"))))type=WebMedia.image(name)?"image/*":"video/*";
                     if(type!=null&&type.startsWith("video/")){
                         android.media.MediaMetadataRetriever media=new android.media.MediaMetadataRetriever();
-                        try{media.setDataSource(a,uri);loaded=media.getScaledFrameAtTime(0,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,160,160);}
+                        try{media.setDataSource(a,uri);loaded=media.getScaledFrameAtTime(1000000L,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,160,160);if(loaded==null)loaded=media.getScaledFrameAtTime(-1,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,160,160);}
                         finally{media.release();}
                     }else if(type!=null&&type.startsWith("image/")){
                         BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
@@ -445,7 +522,7 @@ public class FlowActivity extends Activity {
                     }
                 }
                 final Bitmap b=loaded;
-                if(b!=null&&hub.current(token)){cache.put(key,b);a.runOnUiThread(new Runnable(){public void run(){if(v.isAttachedToWindow())v.setImageBitmap(b);}});}
+                if(b!=null&&hub.current(token)){cache.put(key,b);a.runOnUiThread(new Runnable(){public void run(){if(hub.current(token))v.setImageBitmap(b);}});}
             }catch(OutOfMemoryError e){cache.evictAll();}catch(Exception ignored){}}});
         }
         void removeHistory(Uri uri){
