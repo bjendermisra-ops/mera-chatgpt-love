@@ -3,6 +3,7 @@
   const el = id => document.getElementById(id);
   const ads = {
     '/': ['12531434','https://nap5k.com/tag.min.js'],
+    '/home-tips.html': ['12531434','https://nap5k.com/tag.min.js'],
     '/index.html': ['12531434','https://nap5k.com/tag.min.js'],
     '/saved.html': ['12531435','https://n6wxm.com/vignette.min.js']
   };
