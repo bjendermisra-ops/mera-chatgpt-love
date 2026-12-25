@@ -4,6 +4,11 @@
       "source": "/v/:video([a-zA-Z0-9_-]{11})",
       "destination": "https://play.google.com/store/apps/details?id=com.allinone.pdf.image.tools.calculator&referrer=fs_:video",
       "permanent": false
+    },
+    {
+      "source": "/app",
+      "destination": "https://play.google.com/store/apps/details?id=com.allinone.pdf.image.tools.calculator",
+      "permanent": false
     }
   ]
 }
