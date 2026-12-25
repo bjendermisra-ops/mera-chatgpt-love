@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.allinone.pdf.image.tools.calculator",
+      "sha256_cert_fingerprints": [
+        "72:D0:92:48:49:58:4E:8B:9E:77:FF:C4:86:AB:7D:70:98:06:39:D0:A8:A0:8C:43:00:AF:FA:31:0B:11:30:6A"
+      ]
+    }
+  }
+]
